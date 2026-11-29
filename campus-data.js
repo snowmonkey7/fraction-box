@@ -93,7 +93,7 @@ const CAMPUS_GUARDIANS = [
   { id: "gc7",  b: "eclass", n: 1, name: "面具大盜",     hp: 220, hearts: 1, skill: "swap" },
   { id: "gc8",  b: "eclass", n: 2, name: "網路警察",     hp: 290, hearts: 2, skill: "patrol" },
   { id: "gc9",  b: "eclass", n: 3, name: "雲端資料龍",   hp: 360, hearts: 3, skill: "backup" },
-  { id: "gc10", b: "music",  n: 1, name: "笑臉氣球",     hp: 220, hearts: 1, skill: "balloon" },
+  { id: "gc10", b: "music",  n: 1, name: "轉世的小明",   hp: 220, hearts: 1, skill: "balloon" },
   { id: "gc11", b: "music",  n: 2, name: "條紋音樂怪",   hp: 290, hearts: 2, skill: "rhythm" },
   { id: "gc12", b: "music",  n: 3, name: "鋼琴鯨",       hp: 360, hearts: 3, skill: "whale" },
   { id: "gc13", b: "maker",  n: 1, name: "全能小子",     hp: 220, hearts: 1, skill: "repair" },
