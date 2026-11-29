@@ -122,6 +122,7 @@ body.k-page {
 .k-chip--math  { background: #D7EEFC; }
 .k-chip--chi   { background: #D6F1E2; }
 .k-chip--yellow{ background: #FFE9A8; }
+.k-chip--special{ background: #FAD3E2; }
 
 /* ---------- 金幣 ---------- */
 .k-coin {

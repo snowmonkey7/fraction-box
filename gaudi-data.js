@@ -51,10 +51,12 @@ const WILD = [
 const RARITY = [
   { name: "普通", chance: 0.25, hearts: 1, defeatCoins: 2, catchN: 0.9, catchS: 1.0, atkBonus: 0 },
   { name: "稀有", chance: 0.18, hearts: 2, defeatCoins: 3, catchN: 0.5, catchS: 0.9, atkBonus: 3 },
-  { name: "傳說", chance: 0.07, hearts: 3, defeatCoins: 5, catchN: 0,   catchS: 0.7, atkBonus: 6 }
+  { name: "傳說", chance: 0.07, hearts: 3, defeatCoins: 5, catchN: 0,   catchS: 0.7, atkBonus: 6 },
+  { name: "特殊", chance: 0,    hearts: 3, defeatCoins: 5, catchN: 0,   catchS: 0.7, atkBonus: 6 }   // 校園的特殊角色（只會替換傳說出現）
 ];
+const RARITY_COLOR = ["#8FA3B3", "#4A90E2", "#B455D6", "#E0457B"];
 // 野生怪獸要答對幾題才會變虛弱：[星等][稀有度]
-const WEAKEN_HITS = { 1: [2, 3, 4], 2: [3, 3, 4], 3: [3, 4, 5], 4: [4, 5, 6] };
+const WEAKEN_HITS = { 1: [2, 3, 4, 4], 2: [3, 3, 4, 4], 3: [3, 4, 5, 5], 4: [4, 5, 6, 6] };
 
 // 守護精靈：hp 是血量；打敗後變成夥伴，帶一個招式（每場戰鬥用一次）
 // 當夥伴時的愛心：每棟第 1 隻 1 顆、第 2 隻 2 顆、第 3 隻 3 顆
@@ -109,7 +111,7 @@ function anyMon(id) {
 }
 
 const tierOf = bId => {
-  if (HAS_CAMPUS && ROOMS.some(r => r.id === bId)) return CAMPUS_TIER;
+  if (HAS_CAMPUS && (bId === "special" || ROOMS.some(r => r.id === bId))) return CAMPUS_TIER;
   return (BUILDINGS.find(b => b.id === bId) || { tier: 1 }).tier;
 };
 // 夥伴的攻擊力：建築星等越高越強；稀有、傳說再加成；守護精靈比同棟怪獸強

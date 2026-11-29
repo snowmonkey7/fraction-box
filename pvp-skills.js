@@ -11,6 +11,8 @@ const PVP_HEAL_ALL = 15;      // 大家補血
 const PVP_SNIPE = 20;         // 偷襲
 const PVP_COUNTER = 15;       // 反擊
 const PVP_PIERCE = 10;        // 破甲多出的傷害
+const PVP_POPCORN = 15;       // 爆米花連發
+const PVP_ICE_HEAL = 15;      // 冰角護甲
 
 const PVP_SKILLS = {
   pw:      { name: "蓄力一擊",   icon: "💥", desc: "下一次攻擊，傷害變 1.5 倍" },
@@ -29,7 +31,12 @@ const PVP_SKILLS = {
   swap:    { name: "換位",       icon: "🔄", desc: "前面的夥伴和下一隻還在場上的夥伴交換位置" },
   angel:   { name: "天使祝福",   icon: "👼", desc: "前面的夥伴回復 20 血，而且下一次被攻擊傷害減半" },
   magic:   { name: "魔法建築",   icon: "🏰", desc: "下一次被攻擊完全擋下，而且下一次攻擊傷害變 2 倍" },
-  inf:     { name: "無限連擊",   icon: "♾️", desc: "接下來 3 次攻擊，傷害都變 1.5 倍" }
+  inf:     { name: "無限連擊",   icon: "♾️", desc: "接下來 3 次攻擊，傷害都變 1.5 倍" },
+  // 校園的特殊角色
+  popcorn: { name: "爆米花連發", icon: "🍿", desc: `馬上對對手前面的夥伴造成 ${PVP_POPCORN} 傷害，而且下一次攻擊傷害變 1.5 倍` },
+  bigear:  { name: "順風耳",     icon: "👂", desc: "下一題幫你拿掉兩個錯的選項" },
+  icehorn: { name: "冰角護甲",   icon: "🧊", desc: `前面的夥伴回復 ${PVP_ICE_HEAL} 血，而且下一次被攻擊完全擋下` },
+  swirl:   { name: "紫色漩渦",   icon: "🌪️", desc: "接下來 2 次攻擊，傷害都變 1.5 倍，而且可以吸血" }
 };
 
 // 每隻角色的技能（高第的魔法建築 + 校園的魔法探險）
@@ -52,6 +59,8 @@ const PVP_SKILL_OF = {
   gc1: "heal", gc2: "counter", gc3: "heal2", gc4: "pierce", gc5: "angel", gc6: "snipe",
   gc7: "back", gc8: "hint", gc9: "retry", gc10: "swap", gc11: "swap", gc12: "jam",
   gc13: "swap", gc14: "wall", gc15: "wall",
+  // 校園：特殊角色
+  wc36: "popcorn", wc37: "bigear", wc38: "icehorn", wc39: "swirl",
   // 紀念夥伴
   gHero: "magic", gInf: "inf"
 };

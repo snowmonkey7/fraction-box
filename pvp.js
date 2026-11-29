@@ -143,7 +143,7 @@ function showMonInfo(id) {
   const sk = pvpSkillOf(id);
   const hero = isHeroIdPvp(id), guard = !hero && id.startsWith("g");
   const kind = hero ? "紀念夥伴" : guard ? "守護精靈" : `${RARITY[m.rarity].name}怪獸`;
-  const kindColor = hero ? "#E8513F" : guard ? "#E0A21B" : ["#8FA3B3", "#4A90E2", "#B455D6"][m.rarity];
+  const kindColor = hero ? "#E8513F" : guard ? "#E0A21B" : RARITY_COLOR[m.rarity];
   const place = hero ? (id === "gInf" ? "校園的魔法探險" : "高第的魔法建築")
     : ((BUILDINGS.find(b => b.id === m.b) || (typeof ROOMS !== "undefined" && ROOMS.find(r => r.id === m.b)) || {}).name || "");
   const game = (typeof CAMPUS_WILD !== "undefined" && (CAMPUS_WILD.includes(m) || CAMPUS_GUARDIANS.includes(m))) ? "校園的魔法探險" : "高第的魔法建築";
@@ -571,6 +571,14 @@ function applyPvpSkill(d, side, key, k) {
     }
     case "magic": f.wall = true; f.x2 = true; return "下一次被攻擊完全擋下，下一次攻擊傷害變 2 倍";
     case "inf": f.inf = 3; return "接下來 3 次攻擊傷害都變 1.5 倍";
+    case "popcorn": {
+      if (oi < 0) return null;
+      d.hp[o][oi] = Math.max(0, d.hp[o][oi] - PVP_POPCORN); f.pw = true;
+      return `對 ${nm(o, oi)} 造成 ${PVP_POPCORN} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}，下一次攻擊傷害變 1.5 倍`;
+    }
+    case "bigear": f.hint = k; f.hint2 = k; return "下一題會拿掉兩個錯的選項";
+    case "icehorn": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_ICE_HEAL); f.wall = true; return `${nm(side, fi)} 回復 ${n} 血，下一次被攻擊完全擋下`; }
+    case "swirl": f.inf = Math.max(f.inf || 0, 2); f.drain = true; return "接下來 2 次攻擊傷害都變 1.5 倍，下一次攻擊可以吸血";
     default: return null;
   }
 }
@@ -814,7 +822,7 @@ function buffHtml(side) {
   if (f.pierce) out.push("🔨 破甲");
   if (f.back) out.push("🎯 背刺");
   if (f.retry === R.k) out.push("🔁 再一次");
-  if (f.hint === R.k) out.push("💡 小提示");
+  if (f.hint === R.k) out.push(f.hint2 === R.k ? "👂 順風耳" : "💡 小提示");
   if (f.jam === R.k) out.push("🌀 被干擾");
   return out.map(x => `<span class="pv-buff">${x}</span>`).join("");
 }
@@ -876,10 +884,12 @@ function renderFightCenter() {
     const Q = questionAt(R.k);
     const locked = !!L.answered;
     // 小提示：拿掉一個錯的選項（用種子決定，重新整理也一樣）
-    let cut = -1;
+    let cut = -1, cut2 = -1;
     if (fxOf(ME).hint === R.k) {
       const wrongs = Q.opts.map((_, i) => i).filter(i => i !== Q.ans);
-      cut = wrongs[Math.floor(rng(R.seed + R.k * 31)() * wrongs.length)];
+      const rr = rng(R.seed + R.k * 31);
+      cut = wrongs[Math.floor(rr() * wrongs.length)];
+      if (fxOf(ME).hint2 === R.k) { const rest = wrongs.filter(i => i !== cut); if (rest.length) cut2 = rest[Math.floor(rr() * rest.length)]; }
     }
     const wp = L.wrongPicks || [];
     box.innerHTML = `
@@ -887,7 +897,7 @@ function renderFightCenter() {
       <p class="text-lg font-black leading-relaxed mt-1">${Q.q}</p>
       ${Q.fig ? `<div class="flex justify-center mt-3"><div class="pv-fig">${Q.fig}</div></div>` : ""}
       <div class="grid ${Q.figOpts ? "grid-cols-2" : "sm:grid-cols-2"} gap-3 mt-4">${Q.opts.map((o, i) => `
-        <button class="k-opt ${Q.figOpts ? "pv-opt-fig" : ""} ${L.picked === i ? (L.answered === "right" ? "is-right" : "is-wrong") : ""} ${wp.includes(i) ? "is-wrong" : ""} ${i === cut ? "pv-cut" : ""}" ${locked || i === cut || wp.includes(i) ? "disabled" : ""} onclick="answer(${i})">
+        <button class="k-opt ${Q.figOpts ? "pv-opt-fig" : ""} ${L.picked === i ? (L.answered === "right" ? "is-right" : "is-wrong") : ""} ${wp.includes(i) ? "is-wrong" : ""} ${i === cut || i === cut2 ? "pv-cut" : ""}" ${locked || i === cut || i === cut2 || wp.includes(i) ? "disabled" : ""} onclick="answer(${i})">
           <span class="k-opt-key">${"ABCD"[i]}</span><span class="k-opt-txt">${o}</span></button>`).join("")}</div>
       <p class="text-center font-bold mt-3 min-h-[1.5rem] ${L.answered === "wrong" ? "text-[#E8513F]" : "text-[#2E9E6A]"}">${L.answered === "wrong" ? "答錯了！這題不能再答，等對手作答…" : L.answered === "right" ? "答對了！" : wp.length ? "🔁 答錯了，但是「再一次」讓你可以再答一次！" : cut >= 0 ? "💡 小提示幫你拿掉了一個錯的選項" : ""}</p>`;
   }

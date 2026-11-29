@@ -69,8 +69,18 @@ const CAMPUS_WILD = [
   { id: "wc26", b: "maker",  name: "毛球羊",   rarity: 0 },
   { id: "wc28", b: "maker",  name: "兜帽畫家", rarity: 1 },
   { id: "wc24", b: "maker",  name: "毛線怪",   rarity: 1 },
-  { id: "wc33", b: "maker",  name: "骨頭毛",   rarity: 2 }
+  { id: "wc33", b: "maker",  name: "骨頭毛",   rarity: 2 },
+
+  // 特殊角色：rarity 3，五間教室都可能出現（b 固定是 "special"，不算在各教室的怪獸數裡）
+  // 探索時本來要出現傳說怪獸，有 CAMPUS_SPECIAL_RATE 的機率換成其中一隻；牠們當夥伴時有招式
+  { id: "wc36", b: "special", name: "天線爆米花", rarity: 3, skill: "popcorn" },
+  { id: "wc37", b: "special", name: "大耳方方",   rarity: 3, skill: "bigear" },
+  { id: "wc38", b: "special", name: "冰角幽靈",   rarity: 3, skill: "icehorn" },
+  { id: "wc39", b: "special", name: "紫色漩渦",   rarity: 3, skill: "swirl" }
 ];
+const CAMPUS_SPECIAL_RATE = 0.3;      // 出現傳說怪獸時，換成特殊角色的機率
+const CAMPUS_SPECIAL_PLACE = { id: "special", name: "五間教室都可能出現", tier: CAMPUS_TIER };
+const POPCORN_DAMAGE = 25;            // 天線爆米花：直接造成的傷害
 
 // 守護精靈：hp 是當對手時的血量；n 是這間教室的第幾隻（1～3），決定當夥伴的愛心和攻擊
 const CAMPUS_GUARDIANS = [
@@ -129,7 +139,12 @@ const CAMPUS_SKILLS = {
   repair:   { name: "修理扳手", desc: "讓這場倒下的一隻夥伴以 1 顆愛心回到戰場" },
   armor:    { name: "紙箱盾牌", desc: "站在前面的夥伴多 1 顆暫時的愛心" },
   copy:     { name: "列印複製", desc: "把這場已經用過的另一個夥伴招式，再用一次" },
-  inf:      { name: "無限連擊", desc: "接下來 3 次答對，傷害都變 1.5 倍" }
+  inf:      { name: "無限連擊", desc: "接下來 3 次答對，傷害都變 1.5 倍" },
+  // 特殊角色
+  popcorn:  { name: "爆米花連發", desc: "不用答題，直接造成 25 點傷害，而且接下來 2 次答對每次多 8 點傷害" },
+  bigear:   { name: "順風耳",     desc: "拿掉兩個錯的選項，而且這一題答對傷害變兩倍" },
+  icehorn:  { name: "冰角護甲",   desc: "接下來 2 次答錯都不會受傷，還幫受傷最重的夥伴補 1 顆愛心" },
+  swirl:    { name: "紫色漩渦",   desc: "接下來 3 次答對，每次多 8 點傷害，而且下一次答錯不會受傷" }
 };
 const ROCKET_DAMAGE = 40;
 const GEAR_BONUS = 8;

@@ -39,6 +39,7 @@ const HOUR = 3600 * 1000;
 function placeOf(m) {
   if (m.id === HERO.id) return { name: "高第的魔法建築", tier: 0 };
   if (HAS_CAMPUS && m.id === INF_HERO.id) return { name: "校園的魔法探險", tier: 0 };
+  if (HAS_CAMPUS && m.b === "special") return CAMPUS_SPECIAL_PLACE;
   return BUILDINGS.find(b => b.id === m.b) || (HAS_CAMPUS && ROOMS.find(r => r.id === m.b)) || { name: "", tier: 0 };
 }
 
@@ -549,14 +550,14 @@ function openMonInfo(id) {
   const m = MON(id), guard = isGuardian(id), n = countOf(id);
   const b = placeOf(m);
   const kind = m.hero ? "紀念夥伴" : guard ? "守護精靈" : `${RARITY[m.rarity].name}怪獸`;
-  const kindColor = m.hero ? "#E8513F" : guard ? "#E0A21B" : ["#8FA3B3", "#4A90E2", "#B455D6"][m.rarity];
+  const kindColor = m.hero ? "#E8513F" : guard ? "#E0A21B" : RARITY_COLOR[m.rarity];
   let status;
   if (n === 0) status = `<span class="text-[#8C9AA6]">都消失了，再去${b.name}探索就有機會遇到</span>`;
   else if (isResting(id)) status = `<span class="text-[#C23A26]">${restText(id)}</span>`;
   else status = `<span class="text-[#2E9E6A]">可以出戰</span>`;
-  const skill = guard
+  const skill = m.skill && SKILLS[m.skill]
     ? `<b>${SKILLS[m.skill].name}</b><div class="text-sm text-[#5B6B78] mt-0.5">${SKILLS[m.skill].desc}（每場戰鬥可以用一次）</div>`
-    : `<span class="text-[#5B6B78]">沒有招式</span><div class="text-xs text-[#8C9AA6] mt-0.5">只有打敗守護精靈得到的夥伴才有招式。</div>`;
+    : `<span class="text-[#5B6B78]">沒有招式</span><div class="text-xs text-[#8C9AA6] mt-0.5">打敗守護精靈得到的夥伴和特殊角色才有招式。</div>`;
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-16 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
   $("monInfoBody").innerHTML = `
     <div class="k-mon-img mon-zoom border-[3px] border-[#1E2A33] mx-auto" style="width:min(260px,70vw)"><img src="${monsterImg(id)}" alt="${m.name}"/></div>
@@ -663,7 +664,11 @@ function renderDex() {
         ${wildOf(b.id).map(m => monCard(m.id)).join("")}
         ${b.guardians.map(g => monCard(g)).join("")}
       </div>
-    </div>`).join("") + (CAMPUS
+    </div>`).join("") + (CAMPUS ? `
+    <div>
+      <h4 class="k-display text-lg mb-2">特殊角色 <span class="text-sm text-[#5B6B78]">五間教室都可能出現・本來要出現傳說怪獸時，有 ${Math.round(CAMPUS_SPECIAL_RATE * 100)}% 會換成牠們</span></h4>
+      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${wildOf("special").map(m => monCard(m.id)).join("")}</div>
+    </div>` : "") + (CAMPUS
       ? `<p class="text-sm font-bold text-[#5B6B78]">圖鑑：${dexDone()} / ${dexTotal()}（收集 ${CAMPUS_BOSS_NEED} 個就能挑戰怪獸∞號）。在高第的魔法建築收服的夥伴，也可以帶來這裡出戰。</p>`
       : (HAS_CAMPUS ? `<p class="text-sm font-bold text-[#5B6B78]">在〈校園的魔法探險〉收服的夥伴，也可以在「換隊伍」選來出戰。</p>` : "")) + memorialHtml();
 }
@@ -719,7 +724,7 @@ function renderTeamPick() {
         <div class="text-sm font-bold mt-1 leading-tight">${MON(id).name}${!isGuardian(id) && countOf(id) > 1 ? " ×" + countOf(id) : ""}</div>
         <div class="leading-none">${ok ? heartsHtml(id, true) : ""}</div>
         <div class="text-[11px] font-bold text-[#5B6B78] leading-tight">${ok ? memberLabel(id) : restText(id)}</div>
-        ${ok && isGuardian(id) ? `<div class="text-[10px] font-bold text-[#8A63D2] leading-tight">${SKILLS[MON(id).skill].name}</div>` : ""}
+        ${ok && MON(id).skill && SKILLS[MON(id).skill] ? `<div class="text-[10px] font-bold text-[#8A63D2] leading-tight">${SKILLS[MON(id).skill].name}</div>` : ""}
       </button>`;
   }).join("");
 }
@@ -921,7 +926,7 @@ function setFoeHeader() {
   $("foeName").textContent = f.name;
   if (battle.kind === "wild") {
     $("foeTag").textContent = RARITY[f.rarity].name + "・" + "★".repeat(tierOf(f.b)) + (G.everCaught[f.id] ? "" : "・新怪獸");
-    $("foeTag").className = "k-chip " + (f.rarity === 2 ? "k-chip--yellow" : f.rarity === 1 ? "k-chip--math" : "");
+    $("foeTag").className = "k-chip " + (f.rarity === 3 ? "k-chip--special" : f.rarity === 2 ? "k-chip--yellow" : f.rarity === 1 ? "k-chip--math" : "");
   } else {
     $("foeTag").textContent = isCampusBoss(f) ? "終極 Boss" : f.lv ? "最終守護精靈" : (f.final ? "最終魔王" : (f.n ? `守護精靈・第 ${f.n} 隻` : "守護精靈・" + "★".repeat(tierOf(f.b))));
     $("foeTag").className = "k-chip k-chip--yellow";
@@ -948,6 +953,11 @@ async function startWild(useIncense = false) {
     mon = legend[Math.floor(Math.random() * legend.length)];
     G.incense -= 1;
     renderStatus();
+  }
+  // 校園：本來要出現傳說怪獸時，有 30% 會換成四隻特殊角色的其中一隻
+  if (CAMPUS && mon.rarity === 2 && Math.random() < CAMPUS_SPECIAL_RATE) {
+    const sp = P_WILD.filter(m => m.rarity === 3);
+    if (sp.length) mon = sp[Math.floor(Math.random() * sp.length)];
   }
   const hp = WEAKEN_HITS[tierOf(mon.b)][mon.rarity];
   battle = { kind: "wild", foe: mon, hp, maxHp: hp, wrong: 0, pool: curBld, asked: [], canThrow: false, fx: newFx(), shield: 0, used: {} };
@@ -1071,7 +1081,7 @@ function renderBattleSide() {
     $("myTeam").innerHTML = b.team.map(id => {
       const m = MON(id);
       const up = alive.includes(id);
-      const skill = isGuardian(id) ? m.skill : null;
+      const skill = m.skill && SKILLS[m.skill] ? m.skill : null;
       const front = up && alive[0] === id;
       const label = skill === "copy" && fx.last ? `${SKILLS.copy.name}（${SKILLS[fx.last].name}）` : skill ? SKILLS[skill].name : "";
       return `
@@ -1158,6 +1168,28 @@ function applySkill(key) {
       return { ok: true, msg: `${MON(id).name} 修好了，以 1 顆愛心回到戰場！` };
     }
     case "armor": fx.armor += 1; return { ok: true, msg: "站在前面的夥伴多了 1 顆暫時的愛心！" };
+    case "popcorn": {
+      b.hp -= POPCORN_DAMAGE;
+      hitFoe();
+      fx.gear = Math.max(fx.gear || 0, 2);
+      const rec = foeRecover();
+      return { ok: true, msg: `爆米花連發！直接造成 ${POPCORN_DAMAGE} 點傷害，接下來 2 次答對每次多 ${GEAR_BONUS} 點！` + (rec ? " " + rec : "") };
+    }
+    case "bigear": {
+      const no = needQ(); if (no) return no;
+      const wrongs = shuffle([...document.querySelectorAll(".gq-opt[data-ok='0']:not(.is-cut)")]);
+      wrongs.slice(0, 2).forEach(w => w.classList.add("is-cut"));
+      b.power = true;
+      return { ok: true, msg: `拿掉了 ${Math.min(2, wrongs.length)} 個錯的選項，這一題答對傷害變兩倍！` };
+    }
+    case "icehorn": {
+      b.shield += 2;
+      const h = hurtAlive().sort((x, y) => heartsLeft(x) - heartsLeft(y));
+      let extra = "";
+      if (h.length) { G.hurt[h[0]] -= 1; if (G.hurt[h[0]] <= 0) delete G.hurt[h[0]]; extra = `${MON(h[0]).name} 補了 1 顆愛心！`; }
+      return { ok: true, msg: "接下來 2 次答錯都不會受傷！" + extra };
+    }
+    case "swirl": fx.gear = Math.max(fx.gear || 0, 3); b.shield += 1; return { ok: true, msg: `接下來 3 次答對每次多 ${GEAR_BONUS} 點傷害，下一次答錯不會受傷！` };
     default: return { ok: false, msg: "這個招式現在不能用。" };
   }
 }
