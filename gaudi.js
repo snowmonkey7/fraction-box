@@ -188,6 +188,8 @@ window.onPageReady = async () => {
     openHelp(true);
   }
   if (S.lockUntil > Date.now()) showGuessLock();
+  // 補償禮物：自選一隻特殊角色（每人一次；正在打的戰鬥結束後重新整理才會出現）
+  if (CAMPUS && !S.active && typeof offerSpecialGift === "function") offerSpecialGift(stu, () => renderAll(), { refetch: false });
   if (G.heroNew) {                // 補發紀念夥伴高第
     delete G.heroNew;
     await save();
@@ -942,8 +944,17 @@ function setFoeHeader() {
 async function startWild(useIncense = false) {
   if (S.lockUntil > Date.now()) { showGuessLock(); return; }
   const pool = wildOf(curBld);
-  let r = Math.random(), mon = pool[0];
-  for (const m of pool) { r -= RARITY[m.rarity].chance; if (r < 0) { mon = m; break; } }
+  // 先抽稀有度（稀有 18%、傳說 7%，其餘都是普通），再從那個稀有度的怪獸裡平均挑一隻
+  // （不論一個地方有幾隻怪獸，機率都一樣）
+  const kinds = [...new Set(pool.map(m => m.rarity))].sort((a, b) => b - a);
+  let r = Math.random(), rar = kinds[kinds.length - 1];
+  for (const k of kinds) {
+    if (k === kinds[kinds.length - 1]) break;
+    r -= RARITY[k].chance;
+    if (r < 0) { rar = k; break; }
+  }
+  const same = pool.filter(m => m.rarity === rar);
+  let mon = same[Math.floor(Math.random() * same.length)];
   if (useIncense) {
     if (G.incense < 1) {
       showResult({ title: "你沒有傳說薰香", text: `到「商店」用 ${INCENSE_PRICE} 金幣就能買一個。` });

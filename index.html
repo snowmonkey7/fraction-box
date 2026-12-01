@@ -158,6 +158,7 @@
 
 <script src="config.js?v=20261129a"></script>
 <script src="common.js?v=20261129a"></script>
+<script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
 /* 首頁：登入與遊戲目錄 */
@@ -233,6 +234,8 @@ function showMenu(stu) {
   setPvpCard(isPvpOpen(stu));
   // 小小的力量
   setOpenCard("power", isPowerOpen(stu));
+  // 校園的魔法探險：補償禮物（自選一隻特殊角色，每人一次）
+  offerSpecialGift(stu);
 }
 function setCampusCard(open) {
   const card = document.getElementById("campusCard");
