@@ -604,7 +604,8 @@ function applyPvpSkill(d, side, key, k) {
   const o = otherSide(side), f = d.fx[side], of = d.fx[o];
   const fi = d.hp[side].findIndex(h => h > 0), oi = d.hp[o].findIndex(h => h > 0);
   const nm = (s, i) => monName(d.team[s][i]);
-  switch (key) {
+  const skName = (PVP_SKILLS[key] && PVP_SKILLS[key].name) || "";
+  switch ((PVP_SKILLS[key] && PVP_SKILLS[key].base) || key) {
     case "pw": f.pw = true; return "下一次攻擊傷害變 1.5 倍";
     case "sh": f.sh = true; return "下一次被攻擊傷害減半";
     case "wall": f.wall = true; return "下一次被攻擊會被完全擋下";
@@ -640,11 +641,11 @@ function applyPvpSkill(d, side, key, k) {
     case "dragon": {
       if (oi < 0) return null;
       d.hp[o][oi] = Math.max(0, d.hp[o][oi] - PVP_DRAGON); f.pw = true;
-      return `青龍騰雲！對 ${nm(o, oi)} 造成 ${PVP_DRAGON} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}，下一次攻擊傷害變 1.5 倍`;
+      return `${skName}！對 ${nm(o, oi)} 造成 ${PVP_DRAGON} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}，下一次攻擊傷害變 1.5 倍`;
     }
-    case "tiger": f.inf = Math.max(f.inf || 0, 3); f.pierce = true; return "白虎咆哮！接下來 3 次攻擊傷害都變 1.5 倍，下一次攻擊不怕護盾和鐵壁";
-    case "phoenix": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_PHOENIX)).reduce((a, b) => a + b, 0); f.sh = true; return `朱雀浴火！大家一共回復 ${t} 血，下一次被攻擊傷害減半`; }
-    case "turtle": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_TURTLE); f.wall = true; f.counter = true; return `玄武鎮守！${n ? `${nm(side, fi)} 回復 ${n} 血，` : ""}下一次被攻擊完全擋下並反擊`; }
+    case "tiger": f.inf = Math.max(f.inf || 0, 3); f.pierce = true; return `${skName}！接下來 3 次攻擊傷害都變 1.5 倍，下一次攻擊不怕護盾和鐵壁`;
+    case "phoenix": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_PHOENIX)).reduce((a, b) => a + b, 0); f.sh = true; return `${skName}！大家一共回復 ${t} 血，下一次被攻擊傷害減半`; }
+    case "turtle": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_TURTLE); f.wall = true; f.counter = true; return `${skName}！${n ? `${nm(side, fi)} 回復 ${n} 血，` : ""}下一次被攻擊完全擋下並反擊`; }
     default: return null;
   }
 }

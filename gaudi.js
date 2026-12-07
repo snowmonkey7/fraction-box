@@ -1136,7 +1136,8 @@ function applySkill(key) {
   const b = battle, fx = b.fx;
   const needQ = () => b.answered ? { ok: false, msg: "等下一題出來再用吧！" } : null;
   const hurtAlive = () => aliveTeam().filter(x => (G.hurt[x] || 0) > 0);
-  switch (key) {
+  const skName = (SKILLS[key] && SKILLS[key].name) || "";
+  switch (typeof skillBase === "function" ? skillBase(key) : key) {
     case "cut": case "patrol": {
       const no = needQ(); if (no) return no;
       const n = key === "patrol" ? 2 : 1;
@@ -1219,7 +1220,7 @@ function applySkill(key) {
       hitFoe();
       fx.gear = Math.max(fx.gear || 0, 2);
       const rec = foeRecover();
-      return { ok: true, msg: `青龍騰雲！直接造成 ${DRAGON_DAMAGE} 點傷害，接下來 2 次答對每次多 ${GEAR_BONUS} 點！` + (rec ? " " + rec : "") };
+      return { ok: true, msg: `${skName}！直接造成 ${DRAGON_DAMAGE} 點傷害，接下來 2 次答對每次多 ${GEAR_BONUS} 點！` + (rec ? " " + rec : "") };
     }
     case "tiger": {
       fx.inf = Math.max(fx.inf || 0, 3);
@@ -1228,15 +1229,15 @@ function applySkill(key) {
         const wrongs = shuffle([...document.querySelectorAll(".gq-opt[data-ok='0']:not(.is-cut)")]);
         if (wrongs.length) { wrongs[0].classList.add("is-cut"); extra = "拿掉了 1 個錯的選項，"; }
       }
-      return { ok: true, msg: `白虎咆哮！${extra}接下來 3 次答對，傷害都變 1.5 倍！` };
+      return { ok: true, msg: `${skName}！${extra}接下來 3 次答對，傷害都變 1.5 倍！` };
     }
     case "phoenix": {
       const h = hurtAlive();
       h.forEach(x => { G.hurt[x] -= 1; if (G.hurt[x] <= 0) delete G.hurt[x]; });
       fx.backup = true;
-      return { ok: true, msg: (h.length ? `${h.map(x => MON(x).name).join("、")} 各補了 1 顆愛心！` : "") + "下一隻倒下的夥伴會自動復活！" };
+      return { ok: true, msg: `${skName}！` + (h.length ? `${h.map(x => MON(x).name).join("、")} 各補了 1 顆愛心！` : "") + "下一隻倒下的夥伴會自動復活！" };
     }
-    case "turtle": b.shield += 3; fx.armor += 1; return { ok: true, msg: "玄武鎮守！接下來 3 次答錯都不會受傷，前面的夥伴多了 1 顆暫時的愛心！" };
+    case "turtle": b.shield += 3; fx.armor += 1; return { ok: true, msg: `${skName}！接下來 3 次答錯都不會受傷，前面的夥伴多了 1 顆暫時的愛心！` };
     case "swirl": fx.gear = Math.max(fx.gear || 0, 3); b.shield += 1; return { ok: true, msg: `接下來 3 次答對每次多 ${GEAR_BONUS} 點傷害，下一次答錯不會受傷！` };
     default: return { ok: false, msg: "這個招式現在不能用。" };
   }

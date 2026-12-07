@@ -77,5 +77,10 @@ const GROW_PVP_MAP = { tentacle: "wall", power: "pw", cut: "hint", angel: "angel
   rhythm: "inf", armor: "sh", rocket: "snipe", forest: "heal2", backup: "wall", repair: "heal", swirl: "swirl", shield: "sh",
   popcorn: "popcorn", bigear: "bigear", icehorn: "icehorn", swap: "swap",
   dragon: "dragon", tiger: "tiger", phoenix: "phoenix", turtle: "turtle" };
+// 十二星座：名字不同，效果同四神獸
+if (typeof ZODIAC_SKILLS !== "undefined") Object.entries(ZODIAC_SKILLS).forEach(([k, [name, base]]) => {
+  PVP_SKILLS[k] = Object.assign({}, PVP_SKILLS[base], { name, base });
+  GROW_PVP_MAP[k] = k;
+});
 if (typeof GROW_MONS !== "undefined") GROW_MONS.forEach(m => { PVP_SKILL_OF[m.id] = GROW_PVP_MAP[m.skill] || "pw"; });
 const pvpSkillOf = id => PVP_SKILLS[PVP_SKILL_OF[id] || "pw"];

@@ -24,22 +24,22 @@ const GROW_ATTRS = [
 
 // 55 隻屬性組合夥伴（順序：米拉×米拉、米拉×巴特婁…特殊×特殊）
 const GROW_PAIR_LIST = [
-  ["f01", "浪浪石煙囪", "tentacle"], ["f02", "海浪小龍", "power"], ["f03", "馬賽克蝸牛", "cut"], ["f04", "尖塔石衛兵", "angel"],
+  ["f01", "浪浪石煙囪", "tentacle"], ["f02", "懷錶盆栽怪", "power"], ["f03", "馬賽克蝸牛", "cut"], ["f04", "尖塔石衛兵", "angel"],
   ["f05", "苔蘚屋頂龜", "photo"], ["f06", "齒輪煙囪機", "gear"], ["f07", "浪紋螢幕怪", "patrol"], ["f08", "迴聲石笛", "rhythm"],
-  ["f09", "石匠小錘", "armor"], ["f10", "浪花爆米花", "rocket"],
-  ["f11", "鱗光屋脊龍", "rocket"], ["f12", "碎瓷蜥蜴龍", "cut"], ["f13", "彩窗骨翼龍", "angel"], ["f14", "珊瑚海葉龍", "photo"],
+  ["f09", "石匠小錘", "armor"], ["f10", "爆米花杯杯", "rocket"],
+  ["f11", "鱗光屋脊龍", "rocket"], ["f12", "碎瓷蜥蜴龍", "cut"], ["f13", "彩窗翅膀貓", "angel"], ["f14", "珊瑚海葉龍", "photo"],
   ["f15", "蒸汽面具龍", "gear"], ["f16", "像素鱗片龍", "patrol"], ["f17", "骨琴龍", "rhythm"], ["f18", "拼貼面具匠", "armor"],
   ["f19", "大耳屋脊龍", "tentacle"],
   ["f20", "薑餅屋守門蜥", "shield"], ["f21", "樹柱馬賽克鹿", "angel"], ["f22", "棕櫚柱小象", "forest"], ["f23", "發條蜥蜴", "gear"],
-  ["f24", "長椅網路蛇", "patrol"], ["f25", "碎瓷鈴鐺", "rhythm"], ["f26", "馬賽克拼拼", "repair"], ["f27", "冰角蜥蜴", "tentacle"],
-  ["f28", "光之尖塔", "forest"], ["f29", "森林柱樹人", "photo"], ["f30", "塔吊工程師", "gear"], ["f31", "光譜投影球", "patrol"],
-  ["f32", "管風琴天使", "angel"], ["f33", "未完成的小塔", "armor"], ["f34", "紫光漩渦窗", "swirl"],
-  ["f35", "葉脈小精靈", "forest"], ["f36", "顯微鏡甲蟲", "cut"], ["f37", "數位蝴蝶", "backup"], ["f38", "蟬鳴吉他", "rhythm"],
+  ["f24", "彩虹條紋蛇", "patrol"], ["f25", "碎瓷鈴鐺", "rhythm"], ["f26", "馬賽克拼拼", "repair"], ["f27", "冰角蜥蜴", "tentacle"],
+  ["f28", "彩窗尖帽精靈", "forest"], ["f29", "森林柱樹人", "photo"], ["f30", "鷹架工程師", "gear"], ["f31", "彩窗投影貓", "patrol"],
+  ["f32", "紅冠彩翼獸", "angel"], ["f33", "未完成的小塔", "armor"], ["f34", "紫光漩渦窗", "swirl"],
+  ["f35", "葉脈小精靈", "forest"], ["f36", "顯微鏡甲蟲", "cut"], ["f37", "數位蝴蝶", "backup"], ["f38", "透翅小蟬", "rhythm"],
   ["f39", "木頭鳥屋", "armor"], ["f40", "爆米花玉米", "popcorn"],
   ["f41", "燒杯機器人", "rocket"], ["f42", "電路小蜘蛛", "patrol"], ["f43", "節拍器機械人", "rhythm"], ["f44", "3D列印獸", "repair"],
-  ["f45", "漩渦反應爐", "swirl"],
-  ["f46", "雲端小雲", "backup"], ["f47", "耳機音波貓", "rhythm"], ["f48", "程式積木熊", "repair"], ["f49", "大耳天線機", "bigear"],
-  ["f50", "音符雙胞胎", "rhythm"], ["f51", "紙箱鼓手", "armor"], ["f52", "冰晶風鈴", "icehorn"],
+  ["f45", "漩渦護盾龍", "swirl"],
+  ["f46", "雲端小雲", "backup"], ["f47", "耳機音波貓", "rhythm"], ["f48", "程式積木熊", "repair"], ["f49", "大耳方塊怪", "bigear"],
+  ["f50", "音符雙胞胎", "rhythm"], ["f51", "紙箱鼓手", "armor"], ["f52", "冰角水母", "icehorn"],
   ["f53", "螺絲起子小狗", "repair"], ["f54", "紙板幽靈", "tentacle"],
   ["f55", "四合一怪怪", "swirl"]
 ];
@@ -47,12 +47,15 @@ const GROW_PAIR_LIST = [
 const GROW_RAND_LIST = [
   ["r01", "彩虹果凍史萊姆", "photo"], ["r02", "迷路的粉筆", "cut"], ["r03", "便當盒怪", "forest"], ["r04", "橡皮擦兔", "shield"],
   ["r05", "鉛筆火箭", "rocket"], ["r06", "鬧鐘貓頭鷹", "swap"], ["r07", "書本蝙蝠", "patrol"], ["r08", "雲朵綿羊", "tentacle"],
-  ["r09", "星星海膽", "power"], ["r10", "月亮麻糬", "photo"], ["r11", "紙飛機狐狸", "gear"], ["r12", "彈珠水母", "backup"],
+  ["r09", "星星海膽", "power"], ["r10", "月亮麻糬", "photo"], ["r11", "摺紙狐狸", "gear"], ["r12", "彈珠水母", "backup"],
   ["r13", "毛線球小貓", "armor"], ["r14", "閃電松鼠", "rocket"], ["r15", "泡泡魚", "shield"]
 ];
-// 神獸（先開放四神獸；十二星座之後補上圖片再加進來）
+// 神獸：四神獸＋十二星座
 const GROW_BEAST_LIST = [
-  ["sh01", "青龍", "dragon"], ["sh02", "白虎", "tiger"], ["sh03", "朱雀", "phoenix"], ["sh04", "玄武", "turtle"]
+  ["sh01", "青龍", "dragon"], ["sh02", "白虎", "tiger"], ["sh03", "朱雀", "phoenix"], ["sh04", "玄武", "turtle"],
+  ["sh05", "牡羊座", "aries"], ["sh06", "金牛座", "taurus"], ["sh07", "雙子座", "gemini"], ["sh08", "巨蟹座", "cancer"],
+  ["sh09", "獅子座", "leo"], ["sh10", "處女座", "virgo"], ["sh11", "天秤座", "libra"], ["sh12", "天蠍座", "scorpio"],
+  ["sh13", "射手座", "sagittarius"], ["sh14", "摩羯座", "capricorn"], ["sh15", "水瓶座", "aquarius"], ["sh16", "雙魚座", "pisces"]
 ];
 const GROW_BEAST_TOTAL = 16;               // 神獸總數（還沒開放的會顯示「即將登場」）
 
@@ -72,6 +75,17 @@ const BEAST_SKILLS = {
   phoenix: { name: "朱雀浴火", desc: "出戰的夥伴每隻都補 1 顆愛心，而且下一隻倒下的夥伴會自動以 1 顆愛心復活" },
   turtle:  { name: "玄武鎮守", desc: "接下來 3 次答錯都不會受傷，而且站在前面的夥伴多 1 顆暫時的愛心" }
 };
+// 十二星座的招式：名字不同，效果分成四種（同青龍、白虎、朱雀、玄武）
+const ZODIAC_SKILLS = {
+  aries: ["牡羊衝鋒", "dragon"], scorpio: ["天蠍毒刺", "dragon"], sagittarius: ["流星箭雨", "dragon"],
+  leo: ["獅王怒吼", "tiger"], gemini: ["雙子合擊", "tiger"], libra: ["天秤裁決", "tiger"],
+  virgo: ["麥穗祝福", "phoenix"], aquarius: ["寶瓶甘泉", "phoenix"], pisces: ["雙魚月光", "phoenix"],
+  taurus: ["金牛鐵壁", "turtle"], cancer: ["蟹殼守護", "turtle"], capricorn: ["山羊磐石", "turtle"]
+};
+Object.entries(ZODIAC_SKILLS).forEach(([k, [name, base]]) => {
+  BEAST_SKILLS[k] = { name, base, desc: BEAST_SKILLS[base].desc };
+});
+const skillBase = key => (BEAST_SKILLS[key] && BEAST_SKILLS[key].base) || key;   // 星座招式 → 對應的四神獸效果
 const DRAGON_DAMAGE = 45;
 
 // 夥伴的等級：存在 stu.gaudi.lv（各頁面讀進學生資料後用 setPartnerLv 設定）
