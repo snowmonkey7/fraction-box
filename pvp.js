@@ -44,7 +44,23 @@ let ticker = null, hbTimer = null, qHbTimer = null;
 const $ = id => document.getElementById(id);
 const MON = id => anyMon(id) || null;
 const monName = id => (MON(id) || { name: "?" }).name;
-const now = () => Date.now();
+// 用雲端（伺服器）的時間：每台平板的時鐘可能不準，配對和房間時間都用同一個標準
+let CLOCK_OFF = 0;
+const now = () => Date.now() + CLOCK_OFF;
+async function syncClock() {
+  try {
+    const FV = firebase.firestore.FieldValue;
+    if (!FV || typeof FV.serverTimestamp !== "function") return;
+    const ref = colRef().doc("_pvp_t" + STU.id);
+    const t0 = Date.now();
+    await withTimeout(ref.set({ t: FV.serverTimestamp() }));
+    const snap = await withTimeout(ref.get());
+    const t1 = Date.now();
+    const ts = snap.exists ? snap.data().t : null;
+    const ms = ts && typeof ts.toMillis === "function" ? ts.toMillis() : 0;
+    if (ms) CLOCK_OFF = ms - Math.round((t0 + t1) / 2);
+  } catch (e) { console.warn("對時失敗，改用平板自己的時間", e); }
+}
 const colRef = () => db.collection(COLLECTION_NAME);
 const roomRef = rid => colRef().doc(rid);
 const qRef = () => colRef().doc("_pvpq_" + CLS);
@@ -108,6 +124,7 @@ window.onPageReady = async () => {
   if (!isCloudMode || cloudError) { showBlock("連不上雲端", "PvP 要連上網路才能和同學對戰。請確認網路後重新整理。"); return; }
   if (!t) { showBlock("找不到你的班級", "請找老師確認你的座號。"); return; }
   CLS = t.id;
+  await syncClock();
   $("viewLobby").classList.remove("hidden");
   unsubOpen = openRef().onSnapshot(s => {
     OPEN = !!(s.exists && isPvpOpen(s.data()));
@@ -198,7 +215,14 @@ function monChip(id, extra = "", skin, lvMap) {
 /* =========================================================
    公平競技：配對
    ========================================================= */
+// 防止連點：同一時間只能有一個配對或建房間的動作（連點會讓同一個人同時被配到兩場）
+let LOBBY_BUSY = false;
 async function startFair() {
+  if (LOBBY_BUSY || L.waiting || RID) return;
+  LOBBY_BUSY = true;
+  try { await startFairInner(); } finally { LOBBY_BUSY = false; }
+}
+async function startFairInner() {
   if (!(await stillOpen())) return;
   showView("viewWait");
   $("waitTitle").textContent = "配對中…";
@@ -213,7 +237,8 @@ async function startFair() {
       const q = s.exists ? s.data() : { w: null, m: {} };
       q.m = q.m || {};
       const w = q.w;
-      if (w && w.id !== STU.id && now() - w.t < 20000) {
+      delete q.m[STU.id];                       // 我自己以前留下的配對紀錄（舊的房間）先清掉
+      if (w && w.id !== STU.id && now() - w.t < 20000 && !q.m[w.id]) {
         const rid = "_pvp_f" + rid8();
         t.set(roomRef(rid), newRoom("fair", { id: w.id, name: w.name, skin: w.skin || 1, lv: w.lv || {} }, w.pool, me));
         q.w = null; q.m[w.id] = rid;
@@ -274,6 +299,11 @@ async function stillOpen() {
    自訂對戰：建房間、用房號加入
    ========================================================= */
 async function createCustom() {
+  if (LOBBY_BUSY || L.waiting || RID) return;
+  LOBBY_BUSY = true;
+  try { await createCustomInner(); } finally { LOBBY_BUSY = false; }
+}
+async function createCustomInner() {
   if (!(await stillOpen())) return;
   let rid = null;
   for (let i = 0; i < 8 && !rid; i++) {
@@ -299,6 +329,11 @@ async function createCustom() {
   enterRoom(rid, true);
 }
 async function joinCustom() {
+  if (LOBBY_BUSY || L.waiting || RID) return;
+  LOBBY_BUSY = true;
+  try { await joinCustomInner(); } finally { LOBBY_BUSY = false; }
+}
+async function joinCustomInner() {
   if (!(await stillOpen())) return;
   const code = (prompt("請輸入同學給你的 4 位數房號") || "").trim();
   if (!code) return;
@@ -341,6 +376,14 @@ function newRoom(mode, a, poolA, b) {
    ========================================================= */
 function enterRoom(rid, waitingCustom) {
   RID = rid;
+  // 進房間了：如果我還留在公平競技的等待區（例如連點造成的），把自己拿掉，免得又被別人配到
+  if (CLS && !waitingCustom) txDoc(qRef(), q => {
+    if (!q) return null;
+    let ch = false;
+    if (q.w && q.w.id === STU.id) { q.w = null; ch = true; }
+    if (q.m && q.m[STU.id] && q.m[STU.id] !== rid) { delete q.m[STU.id]; ch = true; }
+    return ch ? { write: q } : null;
+  }).catch(() => {});
   L = { waiting: waitingCustom ? "custom" : null, phase: null, pi: -1, k: -1, opHb: 0, opHbAt: now(), answered: null };
   sessionStorage.setItem("pvp_room", rid);
   if (!waitingCustom) showView("viewRoom");
@@ -550,9 +593,10 @@ const aliveIdx = (d, s) => d.hp[s].map((h, i) => h > 0 ? i : -1).filter(i => i >
 function healAt(d, s, i, n) {
   const max = pvpHp(d.team[s][i]);
   const before = d.hp[s][i];
-  d.hp[s][i] = Math.min(max, before + n);
+  d.hp[s][i] = Math.max(before, Math.min(max, before + n));
   return d.hp[s][i] - before;
 }
+const hurtIdx = (d, s) => aliveIdx(d, s).filter(i => d.hp[s][i] < pvpHp(d.team[s][i]));
 
 /* ---------------- 技能 ---------------- */
 // 在交易裡套用技能效果；回傳要顯示的文字，不能用就回傳 null
@@ -564,8 +608,8 @@ function applyPvpSkill(d, side, key, k) {
     case "pw": f.pw = true; return "下一次攻擊傷害變 1.5 倍";
     case "sh": f.sh = true; return "下一次被攻擊傷害減半";
     case "wall": f.wall = true; return "下一次被攻擊會被完全擋下";
-    case "heal": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_HEAL); return `${nm(side, fi)} 回復 ${n} 血`; }
-    case "heal2": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_HEAL_ALL)).reduce((a, b) => a + b, 0); return `大家一共回復 ${t} 血`; }
+    case "heal": { if (fi < 0 || !hurtIdx(d, side).includes(fi)) return null; const n = healAt(d, side, fi, PVP_HEAL); return `${nm(side, fi)} 回復 ${n} 血`; }
+    case "heal2": { if (!hurtIdx(d, side).length) return null; const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_HEAL_ALL)).reduce((a, b) => a + b, 0); return `大家一共回復 ${t} 血`; }
     case "angel": { if (fi < 0) return null; const n = healAt(d, side, fi, 20); f.sh = true; return `${nm(side, fi)} 回復 ${n} 血，下一次被攻擊傷害減半`; }
     case "snipe": { if (oi < 0) return null; d.hp[o][oi] = Math.max(0, d.hp[o][oi] - PVP_SNIPE); return `對 ${nm(o, oi)} 造成 ${PVP_SNIPE} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}`; }
     case "drain": f.drain = true; return "下一次攻擊可以吸血";
@@ -618,14 +662,28 @@ async function useSkillPvp(id) {
       if (d.used[ME].includes(id)) return { ret: "這隻夥伴的技能已經用過了。" };
       const key = PVP_SKILL_OF[id] || "pw";
       const txt = applyPvpSkill(d, ME, key, k);
-      if (!txt) return { ret: "現在用這個技能沒有效果，換一個吧！" };
+      if (!txt) return { ret: (key === "heal" || key === "heal2") ? "夥伴的血是滿的，等受傷再用吧！" : "現在用這個技能沒有效果，換一個吧！" };
       d.used[ME].push(id); d.usedK[ME] = k;
       d.slog.push({ side: ME, id, key, k, txt }); d.slog = d.slog.slice(-10);
       if (d.hp[OP].every(h => h <= 0)) { d.phase = "end"; d.win = ME; d.why = "ko"; }
       return { write: d, ret: null };
     });
   } catch (e) { console.warn(e); }
-  if (err) alert(err);
+  if (err) pvToast(err);
+}
+// 對戰中的提示：不用 alert（alert 會讓整個畫面停住，錯過題目）
+function pvToast(text) {
+  let el = $("pvToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "pvToast";
+    el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;max-width:90vw;background:#1E2A33;color:#fff;font-weight:800;padding:.7rem 1.2rem;border-radius:16px;box-shadow:0 4px 0 #000;transition:opacity .3s";
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.opacity = "1";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = "0"; }, 2500);
 }
 // 答對後的攻擊：所有攻擊和防禦的技能效果都在這裡算
 function resolveAttack(d, side, k) {

@@ -29,6 +29,7 @@ function normGaudi(s) {
 function normGrow(s) {
   const g = Object.assign({ eggs: [], recent: [], active: null, lockUntil: 0, ans: 0, cor: 0, tries: 0, ups: 0, fails: 0,
     fused: 0, hatched: 0, beasts: 0, boosts: 0, speeds: 0 }, s.grow || {});
+  g.helpSeen = !!g.helpSeen;
   ["lockUntil", "ans", "cor", "tries", "ups", "fails", "fused", "hatched", "beasts", "boosts", "speeds"].forEach(k => { g[k] = Math.max(0, Number(g[k]) || 0); });
   if (!Array.isArray(g.eggs)) g.eggs = [];
   g.eggs = g.eggs.filter(e => e && e.id && growMon(e.id));
@@ -97,6 +98,7 @@ window.onPageReady = async () => {
   // 上次的升等挑戰還沒做完（例如重新整理）：接著做
   if (GR.active && countOf(GR.active.mon) > 0) resumeChallenge();
   else if (GR.active) { GR.active = null; try { await save(["grow"]); } catch (e) {} }
+  if (!GR.active && !GR.helpSeen) openHelp(0, true);   // 第一次來：先看遊戲說明
 };
 
 function renderCoins() { $("grCoins").textContent = STU.coins || 0; }
@@ -135,15 +137,11 @@ function msg(title, text, btn = "知道了") {
    夥伴升等
    ========================================================= */
 function setUpFilter(f) { upFilter = f; renderUp(); }
-function lockLeft() { return Math.max(0, Math.ceil((GR.lockUntil - Date.now()) / 1000)); }
 function renderUp() {
   document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("k-btn--yellow", b.dataset.f === upFilter));
   let ids = ownedIds();
   if (upFilter === "can") ids = ids.filter(id => lvOf(id) < GROW_MAX_LV);
   if (upFilter === "max") ids = ids.filter(id => lvOf(id) >= GROW_MAX_LV);
-  const left = lockLeft();
-  $("upLock").classList.toggle("hidden", !left);
-  if (left) $("upLock").textContent = `剛剛的挑戰失敗了，先把文章想一想。${left} 秒後可以再挑戰。`;
   $("upGrid").innerHTML = ids.map(id => {
     const lv = lvOf(id), m = MON(id);
     return `<button class="gr-mon" onclick="askUpgrade('${id}')" aria-label="幫${m.name}升等">
@@ -161,8 +159,6 @@ function askUpgrade(id) {
     msg(`${m.name} 已經 +3 了`, canFuse(id) ? "牠已經是最高等級，可以拿去「夥伴融合」囉！" : "牠已經是最高等級了！");
     return;
   }
-  const left = lockLeft();
-  if (left) { msg("再等一下", `剛剛的挑戰失敗了，${left} 秒後才能再挑戰。\n趁這段時間想一想文章的重點吧！`); return; }
   const need = GROW_NEED[lv];
   const before = attackOf(id), after = lvBoost(baseAttackOf(id), lv + 1);
   openGr(`
@@ -187,7 +183,7 @@ async function startChallenge(id) {
   if (BUSY) return;
   closeGr();
   const lv = lvOf(id);
-  if (lv >= GROW_MAX_LV || countOf(id) <= 0 || lockLeft()) return;
+  if (lv >= GROW_MAX_LV || countOf(id) <= 0) return;
   const need = GROW_NEED[lv];
   const p = pickPassage();
   const qi = shuffle(p.qs.map((_, i) => i)).slice(0, need).sort((a, b) => a - b);
@@ -263,11 +259,14 @@ async function answerQ(btn) {
     } else {
       GR.fails += 1;
       GR.active = null;
-      GR.lockUntil = Date.now() + GROW_FAIL_WAIT * 1000;
       await save(["grow"]);
-      feedback(false, `正確答案是：${q.o[0]}\n這次挑戰沒有成功，${GROW_FAIL_WAIT} 秒後可以再挑戰（會換一篇新文章）。`);
-      $("chNext").textContent = "回到夥伴";
-      $("chNext").onclick = () => backToGame();
+      const mon = a.mon;
+      feedback(false, `正確答案是：${q.o[0]}\n這次挑戰沒有成功，可以馬上再挑戰一次（會換一篇新文章）。`);
+      $("chFeedback").insertAdjacentHTML("beforeend", `<div class="flex flex-wrap gap-2 mt-3">
+        <button onclick="startChallenge('${mon}')" class="k-btn k-btn--yellow px-5 py-2">馬上再挑戰</button>
+        <button onclick="backToGame()" class="k-btn bg-white px-5 py-2">回到夥伴</button></div>`);
+      BUSY = false;
+      return;
     }
   } catch (e) { reportError("存檔", e); }
   BUSY = false;
@@ -281,10 +280,9 @@ function feedback(ok, text) {
 function nextQ() { if (GR.active) showQ(); }
 async function quitChallenge() {
   if (BUSY || !GR.active) return;
-  if (!confirm("放棄的話，這次挑戰就算失敗，要等 " + GROW_FAIL_WAIT + " 秒才能再挑戰。確定要放棄嗎？")) return;
+  if (!confirm("確定要放棄這次挑戰嗎？下次會換一篇新文章。")) return;
   GR.active = null;
   GR.fails += 1;
-  GR.lockUntil = Date.now() + GROW_FAIL_WAIT * 1000;
   BUSY = true;
   try { await save(["grow"]); } catch (e) { reportError("存檔", e); }
   BUSY = false;
@@ -483,7 +481,6 @@ function tickEggs() {
     if (bar) bar.style.width = Math.round(Math.min(1, (now - e.t0) / Math.max(1, e.end - e.t0)) * 100) + "%";
   });
   if (redraw) renderAll();
-  if (!$("upLock").classList.contains("hidden")) renderUp();
 }
 async function speedUp(k) {
   if (BUSY) return;
@@ -560,4 +557,86 @@ function dexInfo(id) {
       <p class="font-bold text-[#5B6B78]">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心・現在有 ${n} 隻</p>
       ${sk ? `<div class="gr-note text-left mt-3"><b>招式「${sk.name}」</b><br/>${sk.desc}（每場戰鬥可以用一次）</div>` : ""}
       <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">關閉</button></div>`);
+}
+
+/* =========================================================
+   遊戲說明
+   ========================================================= */
+const HELP_PAGES = () => {
+  const R0 = growRates(false), R1 = growRates(true);
+  const pct = x => (Math.round(x * 1000) / 10) + "%";
+  return [
+    { t: "夥伴的成長是什麼？", h: `
+      <p>你在〈高第的魔法建築〉和〈校園的魔法探險〉收服的夥伴，都可以在這裡<b>變強</b>：</p>
+      <ol class="list-decimal pl-6 mt-2 space-y-1">
+        <li><b>夥伴升等</b>：讀一篇文章、連續答對題目，夥伴就升 1 級（最高 +3）。</li>
+        <li><b>夥伴融合</b>：把兩隻 +3 的夥伴放在一起，融合成一顆蛋。</li>
+        <li><b>孵蛋室</b>：等蛋孵化，就會得到新的夥伴，運氣好還會孵出<b>神獸</b>！</li>
+      </ol>
+      <p class="mt-2">升等和融合出來的夥伴，回到高第、校園和 PvP 都能出戰。</p>` },
+    { t: "① 夥伴升等", h: `
+      <p>在「夥伴升等」點一隻夥伴，就會出現一篇白話文閱讀測驗。題目都是同一篇文章的題組，要<b>連續答對</b>才算成功：</p>
+      <table class="gr-odds w-full mt-2 text-sm font-bold"><tr><th>升等</th><th>連續答對</th><th>攻擊</th></tr>
+        <tr><td>+0 → +1</td><td>2 題</td><td>+5%</td></tr><tr><td>+1 → +2</td><td>3 題</td><td>+10%</td></tr><tr><td>+2 → +3</td><td>5 題</td><td>+15%</td></tr></table>
+      <ul class="list-disc pl-6 mt-2 space-y-1">
+        <li>答錯一題，這次挑戰就結束，可以<b>馬上再挑戰</b>，會換一篇新文章。</li>
+        <li>文章要仔細讀！答案都藏在文章裡。</li>
+        <li>同一種夥伴共用等級，例如有 2 隻冰羽精，兩隻都是同一個等級。</li>
+        <li>等級在高第、校園和 PvP 自訂對戰都有效；PvP 公平競技大家都用 +0，比較公平。</li>
+      </ul>` },
+    { t: "② 夥伴融合", h: `
+      <p>兩隻 <b>+3</b> 的夥伴可以融合成一顆蛋。只有在高第、校園收服的<b>怪獸</b>可以融合（守護精靈、紀念夥伴、融合出來的夥伴不行）。</p>
+      <p class="mt-2">融合會得到什麼？</p>
+      <table class="gr-odds w-full mt-1 text-sm font-bold"><tr><th>結果</th><th>平常</th><th>用提升器</th></tr>
+        <tr><td>這個組合的專屬夥伴</td><td>${pct(R0.pair)}</td><td>${pct(R1.pair)}</td></tr>
+        <tr><td>隨機夥伴（15 種之一）</td><td>${pct(R0.rand)}</td><td>${pct(R1.rand)}</td></tr>
+        <tr><td>神獸蛋</td><td>${pct(R0.beast)}</td><td>${pct(R1.beast)}</td></tr></table>
+      <ul class="list-disc pl-6 mt-2 space-y-1">
+        <li>每隻怪獸都有「屬性」：米拉之家、巴特羅之家、奎爾公園、聖家堂、五間教室、特殊角色，一共 10 種。</li>
+        <li>不同的屬性組合，會融合出不同的專屬夥伴。<b>配方要自己去發現！</b></li>
+        <li>融合後，放進去的兩隻夥伴各少 1 隻，這兩種夥伴的等級回到 +0。</li>
+      </ul>` },
+    { t: "③ 孵蛋與道具", h: `
+      <ul class="list-disc pl-6 space-y-1">
+        <li><b>普通蛋</b>：孵化 ${GROW_EGG_MIN.normal} 分鐘，會孵出融合夥伴。</li>
+        <li><b>神獸蛋</b>（金色花紋）：孵化 ${GROW_EGG_MIN.beast / 60} 小時，會孵出神獸。</li>
+        <li>時間到了，到「孵蛋室」按「孵化！」就能得到新夥伴。</li>
+      </ul>
+      <p class="mt-3 font-black">道具</p>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><b>加速器</b>：${GROW_SPEED.price} 金幣，孵化時間縮短 ${GROW_SPEED.min} 分鐘，可以用很多次。</li>
+        <li><b>機率提升器</b>：${GROW_BOOST_PRICE} 金幣，融合時勾選，神獸蛋的機率從 3% 變成 23%。每次融合只能用 1 個。</li>
+      </ul>` },
+    { t: "④ 新夥伴有多強？", h: `
+      <table class="gr-odds w-full text-sm font-bold"><tr><th>種類</th><th>攻擊</th><th>愛心</th><th>倒下時</th></tr>
+        <tr><td>融合夥伴</td><td>${GROW_ATK.fuse}</td><td>${GROW_HEARTS} 顆</td><td>消失（可以再融合）</td></tr>
+        <tr><td>神獸</td><td>${GROW_ATK.beast}</td><td>${GROW_HEARTS} 顆</td><td>休息 ${GROW_REST_HOURS} 小時</td></tr></table>
+      <ul class="list-disc pl-6 mt-2 space-y-1">
+        <li>每隻融合夥伴和神獸都有自己的招式，神獸的招式特別厲害。</li>
+        <li>新夥伴也可以升等到 +3，變得更強。</li>
+        <li>「融合圖鑑」會記錄你得到過的夥伴，收集看看吧！</li>
+      </ul>` }
+  ];
+};
+let helpPage = 0, helpFirst = false;
+function openHelp(i = 0, first = false) { helpPage = i; helpFirst = first; renderHelp(); }
+function renderHelp() {
+  const P = HELP_PAGES(), p = P[helpPage], last = helpPage === P.length - 1;
+  openGr(`<div class="flex items-center justify-between gap-2">
+      <h3 class="k-display text-2xl">${p.t}</h3><span class="k-chip">${helpPage + 1} / ${P.length}</span></div>
+    <div class="font-bold text-[#33424E] mt-3 leading-relaxed">${p.h}</div>
+    <div class="grid grid-cols-2 gap-2 mt-5">
+      <button onclick="helpStep(-1)" class="k-btn bg-white py-2.5" ${helpPage ? "" : "disabled style='opacity:.4'"}>上一頁</button>
+      <button onclick="helpStep(1)" class="k-btn k-btn--yellow py-2.5">${last ? "開始玩！" : "下一頁"}</button>
+    </div>`, helpFirst);
+}
+async function helpStep(d) {
+  const n = HELP_PAGES().length;
+  if (helpPage + d >= n) {
+    closeGr();
+    if (!GR.helpSeen) { GR.helpSeen = true; try { await save(["grow"]); } catch (e) {} }
+    return;
+  }
+  helpPage = Math.max(0, helpPage + d);
+  renderHelp();
 }

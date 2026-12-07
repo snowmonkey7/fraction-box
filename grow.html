@@ -99,7 +99,8 @@
         <p class="text-sm font-bold mt-2 text-[#41525E]">每升 1 級，夥伴攻擊 +5%，最高 +3。升等要讀一篇文章，連續答對題目才算成功。</p>
         <p class="text-sm font-bold mt-1 text-[#41525E]">兩隻 +3 的夥伴可以融合成一顆蛋，說不定會孵出神獸！</p>
       </div>
-      <div class="flex gap-2 flex-wrap">
+      <div class="flex gap-2 flex-wrap items-center">
+        <button onclick="openHelp(0)" class="k-btn k-btn--yellow k-btn--sm">📖 遊戲說明</button>
         <span class="k-chip k-chip--yellow text-sm">已升等 <b id="grStatUp" class="mx-1">0</b> 次</span>
         <span class="k-chip k-chip--chi text-sm">孵化中 <b id="grStatEgg" class="mx-1">0</b> 顆蛋</span>
         <span class="k-chip text-sm">圖鑑 <b id="grStatDex" class="mx-1">0</b> / <span id="grStatDexAll">0</span></span>
@@ -123,7 +124,6 @@
           <button class="k-btn k-btn--sm bg-white" data-f="max" onclick="setUpFilter('max')">已經 +3</button>
         </div>
       </div>
-      <div id="upLock" class="hidden gr-note mb-3"></div>
       <div id="upGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5"></div>
     </div>
 
@@ -218,9 +218,9 @@
 <script src="config.js?v=20261129a"></script>
 <script src="common.js?v=20261207a"></script>
 <script src="campus-data.js?v=20261129b"></script>
-<script src="grow-data.js?v=20261207b"></script>
+<script src="grow-data.js?v=20261207c"></script>
 <script src="gaudi-data.js?v=20261207a"></script>
-<script src="grow-q.js?v=20261207b"></script>
-<script src="grow.js?v=20261207b"></script>
+<script src="grow-q.js?v=20261207c"></script>
+<script src="grow.js?v=20261207c"></script>
 </body>
 </html>

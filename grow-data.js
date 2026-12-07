@@ -5,7 +5,6 @@
 const GROW_MAX_LV = 3;                     // 最多升到 +3
 const GROW_LV_BONUS = 0.05;                // 每升 1 級，攻擊 +5%
 const GROW_NEED = [2, 3, 5];               // +0→+1、+1→+2、+2→+3 要連續答對幾題
-const GROW_FAIL_WAIT = 30;                 // 升等挑戰答錯後，要等幾秒才能再挑戰（避免亂猜）
 const GROW_RATE = { pair: 0.65, rand: 0.32, beast: 0.03 };   // 融合結果的機率
 const GROW_BOOST_BEAST = 0.23;             // 用了機率提升器，神獸的機率
 const GROW_EGG_MIN = { normal: 20, beast: 180 };             // 孵化時間（分鐘）
@@ -79,7 +78,8 @@ const DRAGON_DAMAGE = 45;
 let PARTNER_LV = {};
 function setPartnerLv(obj) { PARTNER_LV = obj || {}; }
 const lvOf = (id, map) => Math.max(0, Math.min(GROW_MAX_LV, Number((map || PARTNER_LV)[id]) || 0));
-const lvBoost = (atk, lv) => Math.round(atk * (1 + GROW_LV_BONUS * lv));
+// 每級攻擊 +5%；攻擊力很低的夥伴 5% 不到 1 點，所以每級至少 +1
+const lvBoost = (atk, lv) => lv > 0 ? Math.max(atk + lv, Math.round(atk * (1 + GROW_LV_BONUS * lv))) : atk;
 const lvTag = (id, map) => { const n = lvOf(id, map); return n ? `+${n}` : ""; };
 
 function growImg(id) { return "images/grow/" + id + ".jpg"; }
