@@ -428,3 +428,11 @@ a.k-game:not(.k-game--locked):active { transform: translate(4px, 4px) !important
   .k-board-title { font-size: 1.1rem !important; }
   .k-tab { padding: .4rem .5rem .3rem; font-size: .78rem; }
 }
+
+/* ---- 夥伴的成長：神獸的金色光框 ---- */
+.is-beast { position: relative; border-color: #B8860B !important; box-shadow: 0 0 0 3px #FFD86B, 0 0 18px 4px rgba(255, 196, 61, .75); }
+.is-beast::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .55) 45%, transparent 60%) no-repeat; background-size: 250% 100%;
+  animation: beast-shine 3.2s ease-in-out infinite; }
+@keyframes beast-shine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+@media (prefers-reduced-motion: reduce) { .is-beast::after { animation: none; } }

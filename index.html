@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="theme.css?v=20261129a" />
+  <link rel="stylesheet" href="theme.css?v=20261207a" />
 </head>
 <body class="k-page select-none" data-title-from-site="1">
 <header class="k-board sticky top-0 z-30">
@@ -139,7 +139,20 @@
           <div id="powerBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
         </div>
       </a>
-      <a href="pvp.html" id="pvpCard" class="k-game k-game--tilt-r k-slap">
+      <a href="grow.html" id="growCard" class="k-game k-game--tilt-r k-slap">
+        <div id="growTape" class="k-tape hidden">還沒開放</div>
+        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#BFE6CF">
+          <div class="k-game-icon overflow-hidden" aria-hidden="true" style="background:#261A45"><img src="images/grow/sh01.jpg" alt="" class="w-full h-full object-cover"/></div>
+          <span class="k-chip k-chip--chi mr-12">國語・閱讀</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">夥伴的成長</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">白話文閱讀測驗・夥伴升等與融合</p>
+          <p class="text-sm mt-3 leading-relaxed">讀懂文章幫夥伴升到 +3，再把兩隻夥伴融合成蛋，孵出新夥伴，運氣好還會出現神獸！</p>
+          <div id="growBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
+        </div>
+      </a>
+      <a href="pvp.html" id="pvpCard" class="k-game k-game--tilt-l k-slap">
         <div id="pvpTape" class="k-tape hidden">還沒開放</div>
         <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#B9C4F2">
           <div class="k-game-icon" aria-hidden="true">⚔️</div>
@@ -157,7 +170,7 @@
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261129a"></script>
+<script src="common.js?v=20261207a"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -234,6 +247,8 @@ function showMenu(stu) {
   setPvpCard(isPvpOpen(stu));
   // 小小的力量
   setOpenCard("power", isPowerOpen(stu));
+  // 夥伴的成長
+  setOpenCard("grow", isGrowOpen(stu));
   // 校園的魔法探險：補償禮物（自選一隻特殊角色，每人一次）
   offerSpecialGift(stu);
 }

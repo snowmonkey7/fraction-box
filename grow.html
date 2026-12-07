@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>夥伴的成長</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="theme.css?v=20261207a" />
+  <style>
+    /* ---- 夥伴的成長：溫暖的孵育室 ---- */
+    :root { --mint: #CFEFE0; --shell: #FFF6E3; --amber: #F4A93B; --moss: #2E7D5B; }
+    html { background: #E6F4EC; }
+    body.gr-page { min-height: 100vh; color: var(--ink);
+      background-color: #E6F4EC;
+      background-image: radial-gradient(ellipse 14px 18px at 20px 24px, #D5ECDF 60%, transparent 62%), radial-gradient(ellipse 10px 13px at 64px 70px, #DCF0E4 60%, transparent 62%);
+      background-size: 88px 92px; }
+    .gr-card { background: var(--shell); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 5px 5px 0 var(--ink); }
+    .gr-soft { background: #fff; border: 2px solid var(--ink); border-radius: 18px; }
+    .k-mon-img { aspect-ratio: 1/1; border-radius: 12px; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .k-mon-img img { width: 100%; height: 100%; object-fit: contain; }
+    .gr-mon { position: relative; text-align: center; border-radius: 18px; padding: .45rem; border: 3px solid transparent; background: #fff; box-shadow: 0 0 0 2px #C9DDD2 inset; }
+    .gr-mon:hover { box-shadow: 0 0 0 3px var(--ink) inset; }
+    .gr-mon.is-pick { border-color: var(--ink); background: #FFE9A8; box-shadow: 3px 3px 0 var(--ink); }
+    .gr-mon:disabled { opacity: .45; cursor: not-allowed; }
+    .gr-lv { position: absolute; top: .3rem; right: .3rem; z-index: 2; font-family: var(--display); font-weight: 700; font-size: .8rem;
+      background: var(--ink); color: #FFE07A; border-radius: 999px; padding: .05rem .5rem; }
+    .gr-stars { letter-spacing: .05em; color: #F2A900; font-size: .85rem; line-height: 1; }
+    .gr-stars .off { color: #CBD5DC; }
+    .gr-slot { min-height: 150px; border: 3px dashed #7FA592; border-radius: 20px; background: #F4FBF7; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: .6rem; }
+    .gr-slot.is-on { border-style: solid; border-color: var(--ink); background: #fff; }
+    .gr-plus { font-family: var(--display); font-size: 2.6rem; font-weight: 700; color: var(--moss); }
+    .gr-odds td, .gr-odds th { padding: .35rem .6rem; border-bottom: 2px dashed #D6E4DC; text-align: left; }
+    .gr-egg-card { display: flex; align-items: center; gap: 1rem; padding: .9rem; border-radius: 20px; border: 3px solid var(--ink); background: #fff; }
+    .gr-egg-card.is-beast { background: linear-gradient(135deg, #1E2547, #3A2E5C); color: #FFF4D2; }
+    .gr-egg { width: 84px; height: 100px; flex-shrink: 0; }
+    .gr-egg.is-ready { animation: gr-wobble 1.4s ease-in-out infinite; transform-origin: 50% 90%; }
+    @keyframes gr-wobble { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-3deg); } }
+    .gr-bar { height: 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; }
+    .gr-bar > div { height: 100%; background: linear-gradient(90deg, #7FD3A7, #2E9E6A); transition: width .6s ease; }
+    .is-beast .gr-bar > div { background: linear-gradient(90deg, #FFD86B, #F4A93B); }
+    .gr-passage { background: #FFFDF5; border: 2px dashed #B9A777; border-radius: 16px; }
+    .gr-passage p { text-indent: 2em; line-height: 2; font-size: 1.08rem; font-weight: 500; margin-top: .5rem; }
+    .k-qtext { font-size: 1.25rem; line-height: 1.7; font-weight: 700; }
+    .k-opt-txt { font-size: 1.08rem; font-weight: 700; line-height: 1.5; }
+    .gr-steps { display: flex; gap: .4rem; }
+    .gr-steps span { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2.5px dashed #9AA8B4; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: .8rem; }
+    .gr-steps span.is-on { border: 2.5px solid var(--ink); background: #3DBE7A; color: #fff; }
+    .gr-steps span.is-now { border: 2.5px solid var(--ink); background: #FFE07A; }
+    .gr-dex-q { aspect-ratio: 1/1; border-radius: 12px; border: 2.5px dashed #9FB7AA; background: #EEF6F1; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 1.8rem; color: #A8BEB2; }
+    /* 神獸登場 */
+    .gr-reveal { position: relative; overflow: hidden; border-radius: 26px; border: 3px solid var(--ink); padding: 1.5rem 1rem; text-align: center; }
+    .gr-reveal--beast { background: radial-gradient(circle at 50% 42%, #5B3F8C 0%, #261A45 55%, #120C24 100%); color: #FFF4D2; }
+    .gr-reveal--beast::before { content: ""; position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none;
+      background: repeating-conic-gradient(from 0deg, rgba(255, 216, 107, .28) 0deg 8deg, transparent 8deg 22deg); animation: gr-rays 18s linear infinite; }
+    .gr-reveal--normal { background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, #E3F6EA 60%, #CDEBDA 100%); }
+    .gr-reveal > * { position: relative; }
+    @keyframes gr-rays { to { transform: rotate(360deg); } }
+    .gr-pop { animation: gr-pop .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+    @keyframes gr-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .gr-beast-frame { border-radius: 22px; padding: 6px; background: conic-gradient(from 0deg, #FFE59A, #B8860B, #FFF3C4, #C88A12, #FFE59A); box-shadow: 0 0 40px 8px rgba(255, 200, 80, .55); }
+    .gr-beast-frame img { display: block; border-radius: 17px; width: 100%; }
+    .gr-note { border: 2.5px solid var(--ink); border-radius: 16px; background: #FFF1D6; padding: .7rem 1rem; font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) { .gr-egg.is-ready, .gr-reveal--beast::before, .gr-pop { animation: none; } }
+  </style>
+</head>
+<body class="gr-page select-none">
+<header class="k-board sticky top-0 z-30">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h1 class="k-board-title text-2xl md:text-3xl truncate">夥伴的成長</h1>
+      <p class="k-board-sub text-xs font-medium mt-0.5">讀懂文章幫夥伴升等・兩隻 +3 夥伴融合出新夥伴</p>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <span class="k-wallet text-base bg-white"><span class="k-coin"></span><span id="grCoins">0</span></span>
+      <span id="syncBadge" class="k-chip bg-slate-100 text-slate-600">連線檢查中...</span>
+      <button onclick="location.href='index.html'" class="k-btn k-btn--sm bg-white">遊戲目錄</button>
+      <button onclick="clearSessionStudent(); location.href='index.html'" class="k-btn k-btn--tomato k-btn--sm">登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+  <div id="viewLoading" class="gr-card p-8 text-center font-bold">讀取中…</div>
+
+  <section id="viewLocked" class="hidden gr-card p-8 text-center">
+    <p class="k-display text-2xl">老師還沒開放這個遊戲</p>
+    <p class="text-[#5B6B78] font-bold mt-2">等老師開放後，再回來幫夥伴長大吧！</p>
+    <button onclick="location.href='index.html'" class="k-btn k-btn--yellow px-6 py-2 mt-5">回到遊戲目錄</button>
+  </section>
+
+  <section id="viewGame" class="hidden space-y-5">
+    <div class="gr-card p-4 md:p-5 flex flex-wrap items-center gap-4">
+      <div class="flex-1 min-w-[230px]">
+        <span class="k-nametag text-lg"><span id="grStuId" class="k-nt-id"></span><span id="grStuName" class="k-nt-name"></span></span>
+        <p class="text-sm font-bold mt-2 text-[#41525E]">每升 1 級，夥伴攻擊 +5%，最高 +3。升等要讀一篇文章，連續答對題目才算成功。</p>
+        <p class="text-sm font-bold mt-1 text-[#41525E]">兩隻 +3 的夥伴可以融合成一顆蛋，說不定會孵出神獸！</p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <span class="k-chip k-chip--yellow text-sm">已升等 <b id="grStatUp" class="mx-1">0</b> 次</span>
+        <span class="k-chip k-chip--chi text-sm">孵化中 <b id="grStatEgg" class="mx-1">0</b> 顆蛋</span>
+        <span class="k-chip text-sm">圖鑑 <b id="grStatDex" class="mx-1">0</b> / <span id="grStatDexAll">0</span></span>
+      </div>
+    </div>
+
+    <div class="k-tabs" role="tablist">
+      <button class="k-tab is-active" data-tab="up" onclick="grTab('up')">夥伴升等</button>
+      <button class="k-tab" data-tab="fuse" onclick="grTab('fuse')">夥伴融合</button>
+      <button class="k-tab" data-tab="egg" onclick="grTab('egg')">孵蛋室 <span id="tabEggN" class="k-chip k-chip--yellow ml-1 hidden">0</span></button>
+      <button class="k-tab" data-tab="dex" onclick="grTab('dex')">融合圖鑑</button>
+    </div>
+
+    <!-- 夥伴升等 -->
+    <div id="pane_up" class="gr-card k-tab-panel p-4 md:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <p class="font-bold text-[#41525E]">點一隻夥伴開始升等挑戰：<b>+0→+1</b> 連續答對 2 題、<b>+1→+2</b> 3 題、<b>+2→+3</b> 5 題。</p>
+        <div class="flex gap-1.5">
+          <button class="k-btn k-btn--sm bg-white" data-f="all" onclick="setUpFilter('all')">全部</button>
+          <button class="k-btn k-btn--sm bg-white" data-f="can" onclick="setUpFilter('can')">還能升等</button>
+          <button class="k-btn k-btn--sm bg-white" data-f="max" onclick="setUpFilter('max')">已經 +3</button>
+        </div>
+      </div>
+      <div id="upLock" class="hidden gr-note mb-3"></div>
+      <div id="upGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5"></div>
+    </div>
+
+    <!-- 夥伴融合 -->
+    <div id="pane_fuse" class="hidden gr-card k-tab-panel p-4 md:p-5 space-y-4">
+      <div class="grid md:grid-cols-[1.2fr_1fr] gap-4">
+        <div class="gr-soft p-4">
+          <p class="k-display text-xl">選兩隻 +3 的夥伴</p>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">只有在高第的魔法建築、校園的魔法探險收服的怪獸可以融合（守護精靈、紀念夥伴、融合出來的夥伴不行）。</p>
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mt-3">
+            <button id="slotA" class="gr-slot" onclick="clearSlot(0)"></button>
+            <span class="gr-plus">＋</span>
+            <button id="slotB" class="gr-slot" onclick="clearSlot(1)"></button>
+          </div>
+          <label class="flex items-start gap-2 mt-4 p-3 rounded-2xl border-2 border-[#1E2A33] bg-[#FFF4CC] cursor-pointer">
+            <input id="boostChk" type="checkbox" class="w-5 h-5 mt-0.5" onchange="renderFuse()" />
+            <span class="font-bold text-sm">使用機率提升器（<span class="jsBoostPrice">150</span> 金幣）：神獸蛋的機率從 3% 提高到 23%。每次融合只能用 1 個。</span>
+          </label>
+          <button id="btnFuse" onclick="askFuse()" class="k-btn k-btn--yellow w-full mt-4 py-3 text-lg">開始融合</button>
+          <p class="text-xs font-bold text-[#C2410C] mt-2">融合後，放進去的兩隻夥伴各少 1 隻，而且這兩種夥伴的等級會回到 +0。</p>
+        </div>
+        <div class="gr-soft p-4">
+          <p class="k-display text-xl">融合會得到什麼？</p>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">每一種組合都有自己的專屬夥伴，配方要自己去發現喔！</p>
+          <table class="gr-odds w-full mt-3 text-sm font-bold">
+            <thead><tr class="text-[#5B6B78]"><th>結果</th><th>平常</th><th>用提升器</th></tr></thead>
+            <tbody id="oddsBody"></tbody>
+          </table>
+          <p class="text-xs font-bold text-[#5B6B78] mt-3">普通蛋孵化 <span class="jsEggN">20</span> 分鐘、神獸蛋孵化 <span class="jsEggB">3</span> 小時。孵蛋室可以用加速器（<span class="jsSpeedP">20</span> 金幣縮短 <span class="jsSpeedM">10</span> 分鐘）。</p>
+        </div>
+      </div>
+      <div>
+        <p class="k-display text-lg mb-2">可以融合的夥伴（+3）</p>
+        <div id="fuseGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- 孵蛋室 -->
+    <div id="pane_egg" class="hidden gr-card k-tab-panel p-4 md:p-5">
+      <p class="font-bold text-[#41525E] mb-3">融合得到的蛋會放在這裡。時間到了就能孵化！</p>
+      <div id="eggList" class="grid md:grid-cols-2 gap-3"></div>
+    </div>
+
+    <!-- 融合圖鑑 -->
+    <div id="pane_dex" class="hidden gr-card k-tab-panel p-4 md:p-5 space-y-5">
+      <div>
+        <p class="k-display text-xl">神獸 <span id="dexBeastN" class="text-base text-[#5B6B78]"></span></p>
+        <div id="dexBeast" class="grid grid-cols-4 sm:grid-cols-8 gap-2.5 mt-2"></div>
+      </div>
+      <div>
+        <p class="k-display text-xl">融合夥伴 <span id="dexFuseN" class="text-base text-[#5B6B78]"></span></p>
+        <p class="text-sm font-bold text-[#5B6B78]">不同屬性的夥伴組合，會融合出不同的專屬夥伴；也有機會遇到神祕的隨機夥伴。</p>
+        <div id="dexFuse" class="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-10 gap-2 mt-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 升等挑戰（閱讀題組） -->
+  <section id="viewChallenge" class="hidden">
+    <div class="gr-card p-4 md:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-14 shrink-0 k-mon-img border-[2.5px] border-[#1E2A33]"><img id="chImg" alt="" /></div>
+          <div>
+            <p class="k-display text-xl leading-tight" id="chName"></p>
+            <p class="text-sm font-bold text-[#5B6B78]" id="chGoal"></p>
+          </div>
+        </div>
+        <div class="gr-steps" id="chSteps"></div>
+      </div>
+      <div class="gr-passage p-4 mt-4">
+        <p class="k-display text-xl" style="text-indent:0" id="chTitle"></p>
+        <div id="chText"></div>
+      </div>
+      <p class="font-bold text-[#5B6B78] mt-4" id="chNo"></p>
+      <p id="chQ" class="k-qtext mt-1"></p>
+      <div id="chOpts" class="grid gap-3 mt-3"></div>
+      <div id="chFeedback" class="hidden mt-4 p-4 rounded-2xl border-[3px] border-[#1E2A33]"></div>
+      <div class="flex justify-between items-center mt-5">
+        <button id="chQuit" onclick="quitChallenge()" class="k-btn k-btn--sm bg-white">放棄這次挑戰</button>
+        <button id="chNext" onclick="nextQ()" class="hidden k-btn k-btn--yellow px-6 py-2.5">下一題</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 通用彈窗 -->
+<div id="modalGr" class="hidden fixed inset-0 z-50 k-overlay flex items-center justify-center p-4" onclick="if(event.target===this && !this.dataset.lock) closeGr()">
+  <div class="k-modal max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 md:p-6" id="modalGrBody"></div>
+</div>
+
+<script src="config.js?v=20261129a"></script>
+<script src="common.js?v=20261207a"></script>
+<script src="campus-data.js?v=20261129b"></script>
+<script src="grow-data.js?v=20261207b"></script>
+<script src="gaudi-data.js?v=20261207a"></script>
+<script src="grow-q.js?v=20261207b"></script>
+<script src="grow.js?v=20261207b"></script>
+</body>
+</html>

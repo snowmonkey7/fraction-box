@@ -23,7 +23,16 @@ const PVP_GONE_SEC = 45;          // 對手多久沒有回應就算斷線
 const PVP_NEED = ["g9", "g8", "g7"];   // 要先打完巴特羅之家的守護精靈（解鎖奎爾公園）
 // 對戰數值：血量看愛心數、傷害看高第遊戲裡的攻擊力
 const pvpHp = id => 70 + 15 * maxHeartsOf(id);
-const pvpDmg = id => 20 + attackOf(id);
+// lvMap：這隻夥伴主人的等級（夥伴的成長，每級攻擊 +5%）；不傳就是自己的
+const pvpDmg = (id, lvMap) => 20 + attackOf(id, lvMap);
+// 公平競技不算等級（大家都用 +0 的攻擊）；自訂對戰才加上夥伴的等級
+const sideLv = (d, side) => (d && d.mode !== "fair" && d[side] && d[side].lv) || {};
+// 自己的夥伴等級（只送有升等的）
+function myLv() {
+  const out = {}, lv = (G && G.lv) || {};
+  myPool().forEach(id => { const n = Number(lv[id]) || 0; if (n > 0) out[id] = Math.min(3, n); });
+  return out;
+}
 
 /* ---------------- 狀態 ---------------- */
 let STU = null, G = null, CLS = null, OPEN = false;
@@ -58,6 +67,7 @@ function myPool() {
   allHeroes().forEach(x => { if (beaten[x.id]) out.push(x.id); });
   allGuardians().forEach(x => { if (beaten[x.id]) out.push(x.id); });
   allWild().forEach(x => { if ((Number(caught[x.id]) || 0) > 0) out.push(x.id); });
+  if (typeof allGrow === "function") allGrow().forEach(x => { if ((Number(caught[x.id]) || 0) > 0) out.push(x.id); });
   return out;
 }
 // 我的高第穿哪一套服裝（要有服裝也要有高第）
@@ -90,6 +100,7 @@ window.onPageReady = async () => {
   $("pStuName").textContent = STU.name || "";
   renderCoins();
   G = STU.gaudi || {};
+  if (typeof setPartnerLv === "function") setPartnerLv(G.lv);
   ensurePvp(STU);
   setHeroSkin(mySkin());
   const t = teacherOfStudent(STU.id);
@@ -142,9 +153,10 @@ function showMonInfo(id) {
   const m = MON(id); if (!m) return;
   const sk = pvpSkillOf(id);
   const hero = isHeroIdPvp(id), guard = !hero && id.startsWith("g");
-  const kind = hero ? "紀念夥伴" : guard ? "守護精靈" : `${RARITY[m.rarity].name}怪獸`;
-  const kindColor = hero ? "#E8513F" : guard ? "#E0A21B" : RARITY_COLOR[m.rarity];
-  const place = hero ? (id === "gInf" ? "校園的魔法探險" : "高第的魔法建築")
+  const grow = m.b === "grow";
+  const kind = hero ? "紀念夥伴" : guard ? "守護精靈" : grow ? (m.kind === "beast" ? "神獸" : "融合夥伴") : `${RARITY[m.rarity].name}怪獸`;
+  const kindColor = hero ? "#E8513F" : guard ? "#E0A21B" : grow ? (m.kind === "beast" ? "#B8860B" : "#2E9E6A") : RARITY_COLOR[m.rarity];
+  const place = grow ? "夥伴的成長" : hero ? (id === "gInf" ? "校園的魔法探險" : "高第的魔法建築")
     : ((BUILDINGS.find(b => b.id === m.b) || (typeof ROOMS !== "undefined" && ROOMS.find(r => r.id === m.b)) || {}).name || "");
   const game = (typeof CAMPUS_WILD !== "undefined" && (CAMPUS_WILD.includes(m) || CAMPUS_GUARDIANS.includes(m))) ? "校園的魔法探險" : "高第的魔法建築";
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-14 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
@@ -152,7 +164,7 @@ function showMonInfo(id) {
     <div class="k-mon-img border-[3px] border-[#1E2A33] mx-auto" style="width:min(240px,62vw)"><img src="${monsterImg(id, mySkin())}" alt="${escapeHtml(m.name)}"/></div>
     <h3 class="k-display text-3xl mt-3">${escapeHtml(m.name)}</h3>
     <div class="mt-1"><span class="k-chip" style="background:${kindColor};color:#fff">${kind}</span>
-      <span class="k-chip">${escapeHtml(hero ? place : game + "・" + place)}</span></div>
+      <span class="k-chip">${escapeHtml(hero || grow ? place : game + "・" + place)}</span>${lvTag(id) ? ` <span class="k-chip k-chip--yellow">${lvTag(id)}</span>` : ""}</div>
     <div class="mt-4 p-3 rounded-2xl border-[3px] border-[#8A63D2] bg-[#F7F2FF] text-left">
       <div class="text-xs font-black text-[#8A63D2]">對戰技能</div>
       <div class="flex items-center gap-2 mt-1"><span class="text-3xl leading-none">${sk.icon}</span><span class="k-display text-2xl">${sk.name}</span></div>
@@ -160,7 +172,7 @@ function showMonInfo(id) {
       <p class="text-xs font-bold text-[#5B6B78] mt-1">每題出現前的 5 秒可以使用；一場對戰只能用一次。</p>
     </div>
     <div class="text-left mt-3">
-      ${row("攻擊", `每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點`)}
+      ${row("攻擊", pvpDmg(id) !== pvpDmg(id, {}) ? `自訂對戰每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點（公平競技不算等級：<b>${pvpDmg(id, {})}</b> 點）` : `每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點`)}
       ${row("血量", `<b>${pvpHp(id)}</b> 點`)}
     </div>`;
   $("modalMonInfo").classList.remove("hidden");
@@ -174,10 +186,12 @@ function skinProgressHtml() {
   return row(2, `公平競技累積贏 ${Math.min(p.sw, SKIN_NEED.total)} / ${SKIN_NEED.total} 場`, !!p.sk2) +
     row(3, `公平競技連贏 ${Math.min(p.st, SKIN_NEED.streak)} / ${SKIN_NEED.streak} 場（輸了重算，平手不影響）`, !!p.sk3);
 }
-function monChip(id, extra = "", skin) {
-  return `<div class="pv-chip ${extra}"><div class="k-mon-img"><img src="${monsterImg(id, skin)}" alt=""/></div>
-    <div class="text-[11px] font-black leading-tight mt-0.5">${escapeHtml(monName(id))}</div>
-    <div class="text-[10px] font-bold text-[#5B6B78]">攻 ${pvpDmg(id)}・血 ${pvpHp(id)}</div>
+function monChip(id, extra = "", skin, lvMap) {
+  const lv = typeof lvTag === "function" ? lvTag(id, lvMap) : "";
+  const beast = typeof isBeastId === "function" && isBeastId(id);
+  return `<div class="pv-chip ${extra}"><div class="k-mon-img ${beast ? "is-beast" : ""}"><img src="${monsterImg(id, skin)}" alt=""/></div>
+    <div class="text-[11px] font-black leading-tight mt-0.5">${escapeHtml(monName(id))}${lv ? ` <span class="text-[#C2410C]">${lv}</span>` : ""}</div>
+    <div class="text-[10px] font-bold text-[#5B6B78]">攻 ${pvpDmg(id, lvMap)}・血 ${pvpHp(id)}</div>
     <div class="pv-skill" title="${escapeHtml(pvpSkillOf(id).desc)}">${pvpSkillOf(id).icon} ${pvpSkillOf(id).name}</div></div>`;
 }
 
@@ -191,7 +205,7 @@ async function startFair() {
   $("waitText").textContent = "正在找同樣在等待的同學，找到就會開始。";
   $("waitCode").classList.add("hidden");
   L.waiting = "fair";
-  const me = { id: STU.id, name: STU.name || STU.id, t: now(), pool: myPool(), skin: mySkin() };
+  const me = { id: STU.id, name: STU.name || STU.id, t: now(), pool: myPool(), skin: mySkin(), lv: myLv() };
   let got = null;
   try {
     got = await db.runTransaction(async t => {
@@ -201,7 +215,7 @@ async function startFair() {
       const w = q.w;
       if (w && w.id !== STU.id && now() - w.t < 20000) {
         const rid = "_pvp_f" + rid8();
-        t.set(roomRef(rid), newRoom("fair", { id: w.id, name: w.name, skin: w.skin || 1 }, w.pool, me));
+        t.set(roomRef(rid), newRoom("fair", { id: w.id, name: w.name, skin: w.skin || 1, lv: w.lv || {} }, w.pool, me));
         q.w = null; q.m[w.id] = rid;
         t.set(qRef(), q);
         return rid;
@@ -268,7 +282,7 @@ async function createCustom() {
     try {
       const ok = await txDoc(roomRef(id), d => {
         if (d && d.phase !== "end" && now() - (d.created || 0) < 3600000) return { ret: false };
-        const r = newRoom("custom", { id: STU.id, name: STU.name || STU.id, skin: mySkin() }, myPool(), null);
+        const r = newRoom("custom", { id: STU.id, name: STU.name || STU.id, skin: mySkin(), lv: myLv() }, myPool(), null);
         r.code = code;
         return { write: r, ret: true };
       });
@@ -296,7 +310,7 @@ async function joinCustom() {
       if (!d || d.phase !== "wait") return { ret: "找不到這個房間，或是已經開始對戰了。" };
       if (d.A.id === STU.id) return { ret: "這是你自己建的房間喔！" };
       if (d.cls !== CLS) return { ret: "只能和同班同學對戰喔！" };
-      d.B = { id: STU.id, name: STU.name || STU.id, skin: mySkin() };
+      d.B = { id: STU.id, name: STU.name || STU.id, skin: mySkin(), lv: myLv() };
       d.pool.B = myPool();
       d.phase = "pick";
       d.hb = { A: now(), B: now() };
@@ -310,7 +324,7 @@ async function joinCustom() {
 function newRoom(mode, a, poolA, b) {
   return {
     mode, cls: CLS, created: now(),
-    A: a, B: b ? { id: b.id, name: b.name, skin: b.skin || 1 } : null,
+    A: a, B: b ? { id: b.id, name: b.name, skin: b.skin || 1, lv: b.lv || {} } : null,
     pool: { A: poolA || [], B: b ? b.pool : [] },
     phase: b ? "pick" : "wait",
     pi: 0, picks: { A: [], B: [] }, ban: { A: "", B: "" },
@@ -579,6 +593,14 @@ function applyPvpSkill(d, side, key, k) {
     case "bigear": f.hint = k; f.hint2 = k; return "下一題會拿掉兩個錯的選項";
     case "icehorn": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_ICE_HEAL); f.wall = true; return `${nm(side, fi)} 回復 ${n} 血，下一次被攻擊完全擋下`; }
     case "swirl": f.inf = Math.max(f.inf || 0, 2); f.drain = true; return "接下來 2 次攻擊傷害都變 1.5 倍，下一次攻擊可以吸血";
+    case "dragon": {
+      if (oi < 0) return null;
+      d.hp[o][oi] = Math.max(0, d.hp[o][oi] - PVP_DRAGON); f.pw = true;
+      return `青龍騰雲！對 ${nm(o, oi)} 造成 ${PVP_DRAGON} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}，下一次攻擊傷害變 1.5 倍`;
+    }
+    case "tiger": f.inf = Math.max(f.inf || 0, 3); f.pierce = true; return "白虎咆哮！接下來 3 次攻擊傷害都變 1.5 倍，下一次攻擊不怕護盾和鐵壁";
+    case "phoenix": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_PHOENIX)).reduce((a, b) => a + b, 0); f.sh = true; return `朱雀浴火！大家一共回復 ${t} 血，下一次被攻擊傷害減半`; }
+    case "turtle": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_TURTLE); f.wall = true; f.counter = true; return `玄武鎮守！${n ? `${nm(side, fi)} 回復 ${n} 血，` : ""}下一次被攻擊完全擋下並反擊`; }
     default: return null;
   }
 }
@@ -613,7 +635,7 @@ function resolveAttack(d, side, k) {
   let fd = d.hp[o].findIndex(h => h > 0);
   const notes = [];
   if (f.back) { const al = aliveIdx(d, o); fd = al[al.length - 1]; f.back = false; notes.push("背刺"); }
-  let dmg = pvpDmg(d.team[side][fa]);
+  let dmg = pvpDmg(d.team[side][fa], sideLv(d, side));
   let mult = 1;
   if (f.pw) { mult *= 1.5; f.pw = false; notes.push("蓄力 ×1.5"); }
   if (f.x2) { mult *= 2; f.x2 = false; notes.push("魔法 ×2"); }
@@ -783,7 +805,7 @@ function renderPick() {
     const used = tk.includes(id);
     const byMe = R.picks[ME].includes(id);
     return `<button class="pv-pick ${used ? "is-used" : ""} ${byMe ? "is-mine" : ""}" ${!mine || used ? "disabled" : ""} onclick="doPick('${id}')">
-      ${monChip(id, "", skinOf(ME))}${used ? `<span class="pv-tag">${byMe ? "已選" : "對手選了"}</span>` : ""}</button>`;
+      ${monChip(id, "", skinOf(ME), sideLv(R, ME))}${used ? `<span class="pv-tag">${byMe ? "已選" : "對手選了"}</span>` : ""}</button>`;
   }).join("");
   $("opPool").textContent = `對手有 ${(R.pool[OP] || []).length} 隻夥伴可以選`;
 }
@@ -792,8 +814,8 @@ function renderBan() {
   $("pBan").classList.remove("hidden");
   const done = !!R.ban[ME];
   $("banWho").innerHTML = done ? "等對手禁角…" : "選對手的 <b>1 隻</b>夥伴，讓牠不能上場！";
-  $("banOp").innerHTML = R.picks[OP].map(id => `<button class="pv-pick ${R.ban[ME] === id ? "is-ban" : ""}" ${done ? "disabled" : ""} onclick="doBan('${id}')">${monChip(id, "", skinOf(OP))}${R.ban[ME] === id ? `<span class="pv-tag pv-tag--ban">禁</span>` : ""}</button>`).join("");
-  $("banMe").innerHTML = R.picks[ME].map(id => monChip(id, "", skinOf(ME))).join("");
+  $("banOp").innerHTML = R.picks[OP].map(id => `<button class="pv-pick ${R.ban[ME] === id ? "is-ban" : ""}" ${done ? "disabled" : ""} onclick="doBan('${id}')">${monChip(id, "", skinOf(OP), sideLv(R, OP))}${R.ban[ME] === id ? `<span class="pv-tag pv-tag--ban">禁</span>` : ""}</button>`).join("");
+  $("banMe").innerHTML = R.picks[ME].map(id => monChip(id, "", skinOf(ME), sideLv(R, ME))).join("");
 }
 
 function teamHtml(side) {

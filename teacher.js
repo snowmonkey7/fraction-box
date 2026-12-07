@@ -78,7 +78,7 @@ function exitTeacherView() {
 }
 
 function switchTeacherTab(name) {
-  ["fraction", "campus", "gaudi", "food", "power", "pvp"].forEach(t => {
+  ["fraction", "campus", "gaudi", "food", "power", "grow", "pvp"].forEach(t => {
     document.getElementById("tchPane_" + t).classList.toggle("hidden", t !== name);
     document.getElementById("tchTabBtn_" + t).className = t === name
       ? "px-4 py-2 rounded-xl font-black text-sm bg-slate-800 text-white shadow"
@@ -114,6 +114,7 @@ async function refreshTeacherData() {
   renderPvpTeacher(list);
   renderCampusTeacher(list);
   renderPowerTeacher(list);
+  renderGrowTeacher(list);
 
   // 統計數據
   // 測試帳號不列入班級統計
@@ -1160,4 +1161,42 @@ async function resetPowerPool(which) {
     await writePowerClass(data);
     renderPowerTeacher(cachedAllStudents);
   } catch (e) { reportError("重設全班進度", e); }
+}
+
+
+/* =========================================================
+   夥伴的成長
+   ========================================================= */
+function renderGrowTeacher(list) {
+  if (!document.getElementById("grTableBody") || typeof GROW_MONS === "undefined") return;
+  const $t = id => document.getElementById(id);
+  let players = 0, ans = 0, cor = 0, ups = 0, beasts = 0;
+  const rows = list.map(s => {
+    const g = s.grow || {}, ga = s.gaudi || {}, lv = ga.lv || {}, caught = ga.caught || {}, ever = ga.everCaught || {};
+    const isTest = isTestAccount(s.id), open = (Number(s.growOpen) || 0) > 0;
+    const a = Number(g.ans) || 0, c = Number(g.cor) || 0, tries = Number(g.tries) || 0, up = Number(g.ups) || 0;
+    const max3 = Object.keys(lv).filter(id => Number(lv[id]) >= 3 && ((Number(caught[id]) || 0) > 0 || (ga.beaten || {})[id])).length;
+    const dex = GROW_MONS.filter(m => ever[m.id]).length;
+    const bst = GROW_MONS.filter(m => m.kind === "beast" && (Number(caught[m.id]) || 0) > 0).map(m => m.name);
+    if (!isTest) { if (a || (Number(g.fused) || 0)) players += 1; ans += a; cor += c; ups += up; beasts += Number(g.beasts) || 0; }
+    return `<tr class="hover:bg-slate-50 ${open ? "" : "bg-slate-50/60"}">
+      <td class="py-2.5 px-3"><input type="checkbox" class="grChk w-4 h-4" value="${escapeHtml(s.id)}" /></td>
+      <td class="py-2.5 px-3 font-black">${escapeHtml(s.id)}</td>
+      <td class="py-2.5 px-3 font-bold text-slate-600">${escapeHtml(s.name)}${isTest ? ' <span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">測試</span>' : ""}</td>
+      <td class="py-2.5 px-3">${openSelectHtml("growOpen", s.id, open)}</td>
+      <td class="py-2.5 px-3 font-bold">${tries ? `成功 ${up} / ${tries} 次` : "—"}</td>
+      <td class="py-2.5 px-3 font-bold">${a ? `${a} 題・${Math.round(c / a * 100)}%` : "—"}</td>
+      <td class="py-2.5 px-3 font-bold">${max3} 種</td>
+      <td class="py-2.5 px-3 font-bold">${Number(g.fused) || 0} 次</td>
+      <td class="py-2.5 px-3 font-bold">${Array.isArray(g.eggs) ? g.eggs.length : 0} 顆</td>
+      <td class="py-2.5 px-3 font-bold">${dex} / ${GROW_PAIR_LIST.length + GROW_RAND_LIST.length + GROW_BEAST_TOTAL}</td>
+      <td class="py-2.5 px-3 font-bold text-amber-600">${bst.length ? escapeHtml(bst.join("、")) : "—"}</td>
+    </tr>`;
+  });
+  $t("grStatPlayers").textContent = `${players} 人`;
+  $t("grStatAcc").textContent = `${ans ? Math.round(cor / ans * 100) : 0}%`;
+  $t("grStatUps").textContent = `${ups} 次`;
+  $t("grStatBeast").textContent = `${beasts} 隻`;
+  $t("grCheckAll").checked = false;
+  $t("grTableBody").innerHTML = rows.join("") || `<tr><td colspan="11" class="py-6 text-center text-slate-400">目前沒有學生。</td></tr>`;
 }

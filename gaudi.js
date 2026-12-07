@@ -32,6 +32,8 @@ const $ = id => document.getElementById(id);
 const BLD = id => PLACES.find(b => b.id === id);
 const MON = id => anyMon(id) || BOSS_LEVELS.find(m => m.id === id) || (HAS_CAMPUS && id === CAMPUS_BOSS.id ? CAMPUS_BOSS : undefined);
 const isGuardian = id => id.startsWith("g");
+const isGrowMon = id => HAS_GROW && isGrowId(id);              // 夥伴的成長：融合夥伴、神獸
+const restsOnKO = id => isGuardian(id) || (isGrowMon(id) && isBeastId(id));   // 守護精靈、神獸倒下是休息；融合夥伴可以重複得到，倒下就消失
 const isHeroId = id => allHeroes().some(h => h.id === id);
 const HOUR = 3600 * 1000;
 
@@ -40,6 +42,7 @@ function placeOf(m) {
   if (m.id === HERO.id) return { name: "高第的魔法建築", tier: 0 };
   if (HAS_CAMPUS && m.id === INF_HERO.id) return { name: "校園的魔法探險", tier: 0 };
   if (HAS_CAMPUS && m.b === "special") return CAMPUS_SPECIAL_PLACE;
+  if (m.b === "grow") return { name: "夥伴的成長", tier: 0 };
   return BUILDINGS.find(b => b.id === m.b) || (HAS_CAMPUS && ROOMS.find(r => r.id === m.b)) || { name: "", tier: 0 };
 }
 
@@ -66,7 +69,7 @@ function ensureGaudi(s) {
   const g = (s.gaudi && typeof s.gaudi === "object") ? s.gaudi : {};
   ensureStats(g);
   const obj = k => { if (!g[k] || typeof g[k] !== "object" || Array.isArray(g[k])) g[k] = {}; };
-  ["caught", "beaten", "everCaught", "hurt", "restUntil"].forEach(obj);
+  ["caught", "beaten", "everCaught", "hurt", "restUntil", "lv"].forEach(obj);
   if (!g.balls || typeof g.balls !== "object") g.balls = { n: 0, s: 0 };
   g.balls.n = Number(g.balls.n) || 0;
   g.balls.s = Number(g.balls.s) || 0;
@@ -118,7 +121,7 @@ function grantCoins(n) {
 /* ---------- 夥伴狀態 ---------- */
 const everOwned = id => isGuardian(id) ? !!G.beaten[id] : !!G.everCaught[id];   // 圖鑑：曾經得到過
 const countOf = id => isGuardian(id) ? (G.beaten[id] ? 1 : 0) : (G.caught[id] || 0);
-const isResting = id => isGuardian(id) && (G.restUntil[id] || 0) > Date.now();
+const isResting = id => restsOnKO(id) && (G.restUntil[id] || 0) > Date.now();
 const heartsLeft = id => Math.max(0, maxHeartsOf(id) - (G.hurt[id] || 0));
 const canFight = id => countOf(id) > 0 && !isResting(id);
 
@@ -174,6 +177,7 @@ window.onPageReady = async () => {
     return;
   }
   G = ensureGaudi(stu);
+  if (HAS_GROW) setPartnerLv(G.lv);
   S = CAMPUS ? ensureCampus(stu) : G;
   setHeroSkin(skinUnlocked(G.heroSkin) ? G.heroSkin : 1);
   refreshResting();
@@ -551,19 +555,21 @@ function openMonInfo(id) {
   refreshResting();
   const m = MON(id), guard = isGuardian(id), n = countOf(id);
   const b = placeOf(m);
-  const kind = m.hero ? "紀念夥伴" : guard ? "守護精靈" : `${RARITY[m.rarity].name}怪獸`;
-  const kindColor = m.hero ? "#E8513F" : guard ? "#E0A21B" : RARITY_COLOR[m.rarity];
+  const grow = isGrowMon(id);
+  const kind = m.hero ? "紀念夥伴" : guard ? "守護精靈" : grow ? (m.kind === "beast" ? "神獸" : "融合夥伴") : `${RARITY[m.rarity].name}怪獸`;
+  const kindColor = m.hero ? "#E8513F" : guard ? "#E0A21B" : grow ? (m.kind === "beast" ? "#B8860B" : "#2E9E6A") : RARITY_COLOR[m.rarity];
+  const lvNow = HAS_GROW ? lvOf(id) : 0;
   let status;
-  if (n === 0) status = `<span class="text-[#8C9AA6]">都消失了，再去${b.name}探索就有機會遇到</span>`;
+  if (n === 0) status = `<span class="text-[#8C9AA6]">${grow ? "已經沒有了" : `都消失了，再去${b.name}探索就有機會遇到`}</span>`;
   else if (isResting(id)) status = `<span class="text-[#C23A26]">${restText(id)}</span>`;
   else status = `<span class="text-[#2E9E6A]">可以出戰</span>`;
   const skill = m.skill && SKILLS[m.skill]
     ? `<b>${SKILLS[m.skill].name}</b><div class="text-sm text-[#5B6B78] mt-0.5">${SKILLS[m.skill].desc}（每場戰鬥可以用一次）</div>`
-    : `<span class="text-[#5B6B78]">沒有招式</span><div class="text-xs text-[#8C9AA6] mt-0.5">打敗守護精靈得到的夥伴和特殊角色才有招式。</div>`;
+    : `<span class="text-[#5B6B78]">沒有招式</span><div class="text-xs text-[#8C9AA6] mt-0.5">守護精靈、特殊角色、融合夥伴和神獸才有招式。</div>`;
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-16 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
   $("monInfoBody").innerHTML = `
     <div class="k-mon-img mon-zoom border-[3px] border-[#1E2A33] mx-auto" style="width:min(260px,70vw)"><img src="${monsterImg(id)}" alt="${m.name}"/></div>
-    <h3 class="k-display text-3xl mt-3">${m.name}</h3>
+    <h3 class="k-display text-3xl mt-3">${m.name}${lvNow ? ` <span class="k-chip k-chip--yellow align-middle">+${lvNow}</span>` : ""}</h3>
     <div class="mt-1"><span class="k-chip" style="background:${kindColor};color:#fff">${kind}</span>
       <span class="k-chip">${b.name}${b.tier ? " " + "★".repeat(b.tier) : ""}</span></div>
     <div class="text-left mt-4">
@@ -571,6 +577,7 @@ function openMonInfo(id) {
       ${row("攻擊", `每答對一題攻擊 <b>${attackOf(id)}</b> 點`)}
       ${row("招式", skill)}
       ${!guard ? row("數量", `${n} 隻`) : ""}
+      ${HAS_GROW ? row("等級", lvNow ? `+${lvNow}（攻擊多 ${Math.round(lvNow * GROW_LV_BONUS * 100)}%）` : `+0・到〈夥伴的成長〉答題可以升等`) : ""}
       ${row("狀態", status)}
       ${id === HERO.id ? row("服裝", skinPicker()) : ""}
     </div>`;
@@ -682,15 +689,22 @@ function renderTeamNow() {
     : `<span class="k-chip">還沒選</span>`;
 }
 
+function kindName(id) {
+  const m = MON(id);
+  if (isHeroId(id)) return "紀念夥伴";
+  if (isGuardian(id)) return "守護精靈";
+  if (isGrowMon(id)) return m.kind === "beast" ? "神獸" : "融合夥伴";
+  return RARITY[m.rarity].name;
+}
 function memberLabel(id) {
-  const r = isHeroId(id) ? "紀念夥伴" : isGuardian(id) ? "守護精靈" : RARITY[MON(id).rarity].name;
-  return `${r}・攻擊 ${attackOf(id)}`;
+  const lv = HAS_GROW ? lvTag(id) : "";
+  return `${kindName(id)}${lv ? " " + lv : ""}・攻擊 ${attackOf(id)}`;
 }
 
 // 可以選來出戰的夥伴：兩個遊戲的都算（這個遊戲的排前面）
 function ownedAll() {
   const other = CAMPUS ? [...GUARDIANS, ...WILD] : (HAS_CAMPUS ? [...CAMPUS_GUARDIANS, ...CAMPUS_WILD] : []);
-  return [...allHeroes(), ...P_GUARD, ...P_WILD, ...other].map(m => m.id).filter(id => countOf(id) > 0);
+  return [...allHeroes(), ...allGrow().filter(m => m.kind === "beast"), ...P_GUARD, ...P_WILD, ...other, ...allGrow().filter(m => m.kind !== "beast")].map(m => m.id).filter(id => countOf(id) > 0);
 }
 
 function openTeamPicker(guardianId) {
@@ -722,7 +736,7 @@ function renderTeamPick() {
     return `
       <button ${ok ? `onclick="toggleTeam('${id}')"` : "disabled"} class="relative text-center rounded-2xl p-1.5 border-[3px] ${idx >= 0 ? "border-[#1E2A33] bg-[#FFC83D]" : "border-transparent"} ${ok ? "" : "opacity-40"}">
         ${idx >= 0 ? `<span class="absolute -top-1 -left-1 z-10 k-chip k-chip--yellow">${idx === 0 ? "前" : "後"}</span>` : ""}
-        <div class="k-mon-img border-[2.5px] border-[#1E2A33]"><img src="${monsterImg(id)}" alt="" /></div>
+        <div class="k-mon-img border-[2.5px] border-[#1E2A33] ${HAS_GROW && isBeastId(id) ? "is-beast" : ""}"><img src="${monsterImg(id)}" alt="" /></div>
         <div class="text-sm font-bold mt-1 leading-tight">${MON(id).name}${!isGuardian(id) && countOf(id) > 1 ? " ×" + countOf(id) : ""}</div>
         <div class="leading-none">${ok ? heartsHtml(id, true) : ""}</div>
         <div class="text-[11px] font-bold text-[#5B6B78] leading-tight">${ok ? memberLabel(id) : restText(id)}</div>
@@ -1171,7 +1185,7 @@ function applySkill(key) {
       const down = fx.fallen.filter(x => !alive.includes(x) && b.team.includes(x));
       if (!down.length) return { ok: false, msg: "現在沒有倒下的夥伴，等需要的時候再用吧！" };
       const id = down[0];
-      if (isGuardian(id)) delete G.restUntil[id];
+      if (restsOnKO(id)) delete G.restUntil[id];
       else { G.caught[id] = (G.caught[id] || 0) + 1; G.everCaught[id] = true; if (!G.team.includes(id)) G.team.push(id); }
       G.hurt[id] = maxHeartsOf(id) - 1;
       if (!G.hurt[id]) delete G.hurt[id];
@@ -1200,6 +1214,29 @@ function applySkill(key) {
       if (h.length) { G.hurt[h[0]] -= 1; if (G.hurt[h[0]] <= 0) delete G.hurt[h[0]]; extra = `${MON(h[0]).name} 補了 1 顆愛心！`; }
       return { ok: true, msg: "接下來 2 次答錯都不會受傷！" + extra };
     }
+    case "dragon": {
+      b.hp -= DRAGON_DAMAGE;
+      hitFoe();
+      fx.gear = Math.max(fx.gear || 0, 2);
+      const rec = foeRecover();
+      return { ok: true, msg: `青龍騰雲！直接造成 ${DRAGON_DAMAGE} 點傷害，接下來 2 次答對每次多 ${GEAR_BONUS} 點！` + (rec ? " " + rec : "") };
+    }
+    case "tiger": {
+      fx.inf = Math.max(fx.inf || 0, 3);
+      let extra = "";
+      if (!b.answered) {
+        const wrongs = shuffle([...document.querySelectorAll(".gq-opt[data-ok='0']:not(.is-cut)")]);
+        if (wrongs.length) { wrongs[0].classList.add("is-cut"); extra = "拿掉了 1 個錯的選項，"; }
+      }
+      return { ok: true, msg: `白虎咆哮！${extra}接下來 3 次答對，傷害都變 1.5 倍！` };
+    }
+    case "phoenix": {
+      const h = hurtAlive();
+      h.forEach(x => { G.hurt[x] -= 1; if (G.hurt[x] <= 0) delete G.hurt[x]; });
+      fx.backup = true;
+      return { ok: true, msg: (h.length ? `${h.map(x => MON(x).name).join("、")} 各補了 1 顆愛心！` : "") + "下一隻倒下的夥伴會自動復活！" };
+    }
+    case "turtle": b.shield += 3; fx.armor += 1; return { ok: true, msg: "玄武鎮守！接下來 3 次答錯都不會受傷，前面的夥伴多了 1 顆暫時的愛心！" };
     case "swirl": fx.gear = Math.max(fx.gear || 0, 3); b.shield += 1; return { ok: true, msg: `接下來 3 次答對每次多 ${GEAR_BONUS} 點傷害，下一次答錯不會受傷！` };
     default: return { ok: false, msg: "這個招式現在不能用。" };
   }
@@ -1240,12 +1277,13 @@ function knockOut(id) {
   delete G.hurt[id];
   const name = MON(id).name;
   if (battle && battle.fx && !battle.fx.fallen.includes(id)) battle.fx.fallen.push(id);
-  if (isGuardian(id)) {
-    G.restUntil[id] = Date.now() + GUARDIAN_REST_HOURS * HOUR;
-    return `${name} 倒下了，要休息 ${GUARDIAN_REST_HOURS} 小時才能再出戰。`;
+  if (restsOnKO(id)) {
+    const hrs = isGuardian(id) ? GUARDIAN_REST_HOURS : GROW_REST_HOURS;
+    G.restUntil[id] = Date.now() + hrs * HOUR;
+    return `${name} 倒下了，要休息 ${hrs} 小時才能再出戰。`;
   }
   G.caught[id] = Math.max(0, (G.caught[id] || 0) - 1);
-  if (!G.caught[id]) G.team = G.team.filter(x => x !== id);
+  if (!G.caught[id]) { G.team = G.team.filter(x => x !== id); if (G.lv) delete G.lv[id]; }   // 都消失了，等級也歸零
   return `${name} 倒下了，永遠離開了你…`;
 }
 // 前面的夥伴受傷 n 顆愛心（最多扣到這隻倒下，不會打到第二隻）；紙箱盾牌的暫時愛心先擋

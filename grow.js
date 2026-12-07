@@ -1,0 +1,563 @@
+/* =========================================================
+   夥伴的成長｜遊戲主程式
+   - 升等：讀一篇文章（題組），連續答對 2／3／5 題 → 夥伴 +1（最多 +3，每級攻擊 +5%）
+   - 融合：兩隻 +3 的野生怪獸（高第、校園）→ 一顆蛋
+           65% 屬性組合的專屬夥伴、32% 隨機夥伴、3% 神獸（機率提升器 → 23%）
+   - 孵蛋：普通蛋 20 分鐘、神獸蛋 3 小時；加速器 20 金幣縮短 10 分鐘
+   資料：夥伴、等級存在 stu.gaudi（caught、everCaught、lv）；蛋和作答紀錄存在 stu.grow
+   ========================================================= */
+let STU = null, G = null, GR = null, BUSY = false;
+let upFilter = "all", fusePick = [null, null], CH = null, eggTimer = null;
+const $ = id => document.getElementById(id);
+const MIN = 60 * 1000;
+const MON = id => anyMon(id);
+const isGuardianId = id => String(id).startsWith("g");
+const isHeroIdG = id => allHeroes().some(h => h.id === id);
+const PASSAGE = {};
+GROW_PASSAGES.forEach(p => { PASSAGE[p.id] = p; });
+
+/* ---------------- 資料 ---------------- */
+function normGaudi(s) {
+  const g = (s.gaudi && typeof s.gaudi === "object") ? s.gaudi : {};
+  ["caught", "beaten", "everCaught", "hurt", "restUntil", "lv"].forEach(k => {
+    if (!g[k] || typeof g[k] !== "object" || Array.isArray(g[k])) g[k] = {};
+  });
+  if (!Array.isArray(g.team)) g.team = [];
+  s.gaudi = g;
+  return g;
+}
+function normGrow(s) {
+  const g = Object.assign({ eggs: [], recent: [], active: null, lockUntil: 0, ans: 0, cor: 0, tries: 0, ups: 0, fails: 0,
+    fused: 0, hatched: 0, beasts: 0, boosts: 0, speeds: 0 }, s.grow || {});
+  ["lockUntil", "ans", "cor", "tries", "ups", "fails", "fused", "hatched", "beasts", "boosts", "speeds"].forEach(k => { g[k] = Math.max(0, Number(g[k]) || 0); });
+  if (!Array.isArray(g.eggs)) g.eggs = [];
+  g.eggs = g.eggs.filter(e => e && e.id && growMon(e.id));
+  if (!Array.isArray(g.recent)) g.recent = [];
+  if (g.active && (typeof g.active !== "object" || !PASSAGE[g.active.p])) g.active = null;
+  s.grow = g;
+  return g;
+}
+async function save(fields, coinDelta = 0) {
+  await saveGameFields(STU, fields, coinDelta);
+  renderCoins();
+}
+// 重新從雲端讀一次（避免其他分頁改過），再做事情
+async function refetch() {
+  try {
+    const fresh = await fetchStudent(STU.id);
+    if (fresh) {
+      STU.coins = fresh.coins;
+      STU.gaudi = fresh.gaudi; STU.grow = fresh.grow;
+      G = normGaudi(STU); GR = normGrow(STU);
+      setPartnerLv(G.lv);
+    }
+  } catch (e) { /* 讀不到就用手上的 */ }
+}
+
+/* ---------------- 夥伴 ---------------- */
+const countOf = id => isGuardianId(id) ? (G.beaten[id] ? 1 : 0) : (Number(G.caught[id]) || 0);
+// 我擁有的所有夥伴（神獸、紀念夥伴、守護精靈、野生怪獸、融合夥伴）
+function ownedIds() {
+  const list = [...GROW_MONS.filter(m => m.kind === "beast"), ...allHeroes(), ...allGuardians(), ...allWild(), ...GROW_MONS.filter(m => m.kind !== "beast")];
+  return list.map(m => m.id).filter(id => countOf(id) > 0);
+}
+function kindLabel(id) {
+  const m = MON(id);
+  if (isHeroIdG(id)) return "紀念夥伴";
+  if (isGuardianId(id)) return "守護精靈";
+  if (m.b === "grow") return m.kind === "beast" ? "神獸" : "融合夥伴";
+  return RARITY[m.rarity].name;
+}
+const attrName = id => { const a = growAttrOf(MON(id)); return a ? GROW_ATTRS.find(x => x.id === a).name : ""; };
+const canFuse = id => !!growAttrOf(MON(id)) && lvOf(id) >= GROW_MAX_LV && countOf(id) > 0;
+const starsHtml = lv => `<span class="gr-stars">${[1, 2, 3].map(i => `<span class="${i <= lv ? "" : "off"}">★</span>`).join("")}</span>`;
+function monThumb(id, extraCls = "") {
+  return `<div class="k-mon-img border-[2.5px] border-[#1E2A33] ${isBeastId(id) ? "is-beast" : ""} ${extraCls}"><img src="${monsterImg(id)}" alt="" loading="lazy"/></div>`;
+}
+
+/* ---------------- 開始 ---------------- */
+window.onPageReady = async () => {
+  document.querySelectorAll(".jsBoostPrice").forEach(e => (e.textContent = GROW_BOOST_PRICE));
+  document.querySelectorAll(".jsEggN").forEach(e => (e.textContent = GROW_EGG_MIN.normal));
+  document.querySelectorAll(".jsEggB").forEach(e => (e.textContent = GROW_EGG_MIN.beast / 60));
+  document.querySelectorAll(".jsSpeedP").forEach(e => (e.textContent = GROW_SPEED.price));
+  document.querySelectorAll(".jsSpeedM").forEach(e => (e.textContent = GROW_SPEED.min));
+  STU = await loadSessionStudentOrRedirect();
+  if (!STU) return;
+  $("viewLoading").classList.add("hidden");
+  if (!isGrowOpen(STU)) { $("viewLocked").classList.remove("hidden"); return; }
+  G = normGaudi(STU);
+  GR = normGrow(STU);
+  setPartnerLv(G.lv);
+  $("grStuId").textContent = STU.id;
+  $("grStuName").textContent = STU.name || "";
+  $("viewGame").classList.remove("hidden");
+  renderAll();
+  eggTimer = setInterval(tickEggs, 1000);
+  // 上次的升等挑戰還沒做完（例如重新整理）：接著做
+  if (GR.active && countOf(GR.active.mon) > 0) resumeChallenge();
+  else if (GR.active) { GR.active = null; try { await save(["grow"]); } catch (e) {} }
+};
+
+function renderCoins() { $("grCoins").textContent = STU.coins || 0; }
+function renderAll() {
+  renderCoins();
+  $("grStatUp").textContent = GR.ups;
+  $("grStatEgg").textContent = GR.eggs.length;
+  const dexAll = GROW_PAIR_LIST.length + GROW_RAND_LIST.length + GROW_BEAST_TOTAL;
+  $("grStatDex").textContent = GROW_MONS.filter(m => G.everCaught[m.id]).length;
+  $("grStatDexAll").textContent = dexAll;
+  const ready = GR.eggs.filter(e => e.end <= Date.now()).length;
+  $("tabEggN").textContent = ready ? `${ready} 顆可孵化` : GR.eggs.length;
+  $("tabEggN").classList.toggle("hidden", !GR.eggs.length);
+  renderUp();
+  renderFuse();
+  renderEggs();
+  renderDex();
+}
+function grTab(name) {
+  ["up", "fuse", "egg", "dex"].forEach(t => $("pane_" + t).classList.toggle("hidden", t !== name));
+  document.querySelectorAll(".k-tab").forEach(b => b.classList.toggle("is-active", b.dataset.tab === name));
+}
+function openGr(html, lock) {
+  $("modalGrBody").innerHTML = html;
+  const m = $("modalGr");
+  if (lock) m.dataset.lock = "1"; else delete m.dataset.lock;
+  m.classList.remove("hidden");
+}
+function closeGr() { $("modalGr").classList.add("hidden"); delete $("modalGr").dataset.lock; }
+function msg(title, text, btn = "知道了") {
+  openGr(`<h3 class="k-display text-2xl">${title}</h3><p class="font-bold mt-2 whitespace-pre-line">${text}</p>
+    <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-5 py-2.5">${btn}</button>`);
+}
+
+/* =========================================================
+   夥伴升等
+   ========================================================= */
+function setUpFilter(f) { upFilter = f; renderUp(); }
+function lockLeft() { return Math.max(0, Math.ceil((GR.lockUntil - Date.now()) / 1000)); }
+function renderUp() {
+  document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("k-btn--yellow", b.dataset.f === upFilter));
+  let ids = ownedIds();
+  if (upFilter === "can") ids = ids.filter(id => lvOf(id) < GROW_MAX_LV);
+  if (upFilter === "max") ids = ids.filter(id => lvOf(id) >= GROW_MAX_LV);
+  const left = lockLeft();
+  $("upLock").classList.toggle("hidden", !left);
+  if (left) $("upLock").textContent = `剛剛的挑戰失敗了，先把文章想一想。${left} 秒後可以再挑戰。`;
+  $("upGrid").innerHTML = ids.map(id => {
+    const lv = lvOf(id), m = MON(id);
+    return `<button class="gr-mon" onclick="askUpgrade('${id}')" aria-label="幫${m.name}升等">
+      ${lv ? `<span class="gr-lv">+${lv}</span>` : ""}
+      ${monThumb(id)}
+      <div class="text-sm font-bold mt-1 leading-tight">${m.name}</div>
+      <div class="mt-0.5">${starsHtml(lv)}</div>
+      <div class="text-[11px] font-bold text-[#5B6B78] leading-tight">${kindLabel(id)}・攻擊 ${attackOf(id)}</div>
+    </button>`;
+  }).join("") || `<p class="col-span-full text-center font-bold text-[#8C9AA6] py-6">${upFilter === "all" ? "還沒有夥伴。先去高第的魔法建築或校園的魔法探險收服夥伴吧！" : "沒有符合的夥伴。"}</p>`;
+}
+function askUpgrade(id) {
+  const lv = lvOf(id), m = MON(id);
+  if (lv >= GROW_MAX_LV) {
+    msg(`${m.name} 已經 +3 了`, canFuse(id) ? "牠已經是最高等級，可以拿去「夥伴融合」囉！" : "牠已經是最高等級了！");
+    return;
+  }
+  const left = lockLeft();
+  if (left) { msg("再等一下", `剛剛的挑戰失敗了，${left} 秒後才能再挑戰。\n趁這段時間想一想文章的重點吧！`); return; }
+  const need = GROW_NEED[lv];
+  const before = attackOf(id), after = lvBoost(baseAttackOf(id), lv + 1);
+  openGr(`
+    <div class="flex items-center gap-4">
+      <div class="w-24 shrink-0">${monThumb(id)}</div>
+      <div><h3 class="k-display text-2xl">${m.name}</h3>
+        <p class="font-bold text-[#5B6B78]">+${lv} → <b class="text-[#C2410C]">+${lv + 1}</b>・攻擊 ${before} → <b class="text-[#2E9E6A]">${after}</b></p></div>
+    </div>
+    <div class="gr-note mt-4">讀一篇文章，<b>連續答對 ${need} 題</b>就升等成功！答錯一題，這次挑戰就結束（下次會換一篇新文章）。</div>
+    <div class="grid grid-cols-2 gap-2 mt-5">
+      <button onclick="closeGr()" class="k-btn bg-white py-2.5">再想想</button>
+      <button onclick="startChallenge('${id}')" class="k-btn k-btn--yellow py-2.5">開始挑戰</button>
+    </div>`);
+}
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pickPassage() {
+  const fresh = GROW_PASSAGES.filter(p => !GR.recent.includes(p.id));
+  const pool = fresh.length ? fresh : GROW_PASSAGES;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+async function startChallenge(id) {
+  if (BUSY) return;
+  closeGr();
+  const lv = lvOf(id);
+  if (lv >= GROW_MAX_LV || countOf(id) <= 0 || lockLeft()) return;
+  const need = GROW_NEED[lv];
+  const p = pickPassage();
+  const qi = shuffle(p.qs.map((_, i) => i)).slice(0, need).sort((a, b) => a - b);
+  GR.active = { mon: id, p: p.id, qi, i: 0, lv, t: Date.now() };
+  GR.tries += 1;
+  GR.recent = GR.recent.filter(x => x !== p.id).concat([p.id]).slice(-12);
+  BUSY = true;
+  try { await save(["grow"]); } catch (e) { reportError("存檔", e); }
+  BUSY = false;
+  resumeChallenge();
+}
+function resumeChallenge() {
+  const a = GR.active;
+  CH = { answered: false };
+  const p = PASSAGE[a.p], m = MON(a.mon);
+  $("viewGame").classList.add("hidden");
+  $("viewChallenge").classList.remove("hidden");
+  window.scrollTo(0, 0);
+  $("chImg").src = monsterImg(a.mon);
+  $("chName").textContent = `${m.name} 的升等挑戰`;
+  $("chGoal").textContent = `+${a.lv} → +${a.lv + 1}：連續答對 ${a.qi.length} 題`;
+  $("chTitle").textContent = p.title;
+  $("chText").innerHTML = p.text.split("\n").map(t => `<p>${escapeHtml(t)}</p>`).join("");
+  showQ();
+}
+function renderSteps() {
+  const a = GR.active;
+  $("chSteps").innerHTML = a.qi.map((_, k) => `<span class="${k < a.i ? "is-on" : k === a.i ? "is-now" : ""}">${k < a.i ? "✓" : k + 1}</span>`).join("");
+}
+function showQ() {
+  const a = GR.active, p = PASSAGE[a.p], q = p.qs[a.qi[a.i]];
+  CH.answered = false;
+  renderSteps();
+  $("chNo").textContent = `第 ${a.i + 1} / ${a.qi.length} 題`;
+  $("chQ").textContent = q.q;
+  const opts = shuffle(q.o.map((t, k) => ({ t, ok: k === 0 })));
+  $("chOpts").innerHTML = opts.map((o, k) => `<button class="k-opt" data-ok="${o.ok ? 1 : 0}" onclick="answerQ(this)"><span class="k-opt-key">${"ABCD"[k]}</span><span class="k-opt-txt">${escapeHtml(o.t)}</span></button>`).join("");
+  $("chFeedback").classList.add("hidden");
+  $("chNext").classList.add("hidden");
+  $("chQuit").classList.remove("hidden");
+}
+async function answerQ(btn) {
+  if (!CH || CH.answered || BUSY || !GR.active) return;
+  CH.answered = true;
+  const a = GR.active, q = PASSAGE[a.p].qs[a.qi[a.i]];
+  const ok = btn.dataset.ok === "1";
+  document.querySelectorAll("#chOpts .k-opt").forEach(b => { b.disabled = true; if (b.dataset.ok === "1") b.classList.add("is-right"); });
+  if (!ok) btn.classList.add("is-wrong");
+  GR.ans += 1;
+  $("chQuit").classList.add("hidden");
+  BUSY = true;
+  try {
+    if (ok) {
+      GR.cor += 1;
+      a.i += 1;
+      renderSteps();
+      if (a.i >= a.qi.length) {
+        // 升等成功
+        const id = a.mon, to = Math.min(GROW_MAX_LV, a.lv + 1);
+        if (countOf(id) > 0) G.lv[id] = Math.max(lvOf(id), to);
+        GR.ups += 1;
+        GR.active = null;
+        await save(["gaudi", "grow"]);
+        feedback(true, `全部答對了！`);
+        $("chNext").textContent = "看看升等的夥伴";
+        $("chNext").onclick = () => finishChallenge(id, to);
+      } else {
+        await save(["grow"]);
+        feedback(true, `答對了！還要再答對 ${a.qi.length - a.i} 題。`);
+        $("chNext").textContent = "下一題";
+        $("chNext").onclick = nextQ;
+      }
+    } else {
+      GR.fails += 1;
+      GR.active = null;
+      GR.lockUntil = Date.now() + GROW_FAIL_WAIT * 1000;
+      await save(["grow"]);
+      feedback(false, `正確答案是：${q.o[0]}\n這次挑戰沒有成功，${GROW_FAIL_WAIT} 秒後可以再挑戰（會換一篇新文章）。`);
+      $("chNext").textContent = "回到夥伴";
+      $("chNext").onclick = () => backToGame();
+    }
+  } catch (e) { reportError("存檔", e); }
+  BUSY = false;
+  $("chNext").classList.remove("hidden");
+}
+function feedback(ok, text) {
+  const f = $("chFeedback");
+  f.className = "mt-4 p-4 rounded-2xl border-[3px] border-[#1E2A33] " + (ok ? "bg-[#DDF5E7]" : "bg-[#FFE3DE]");
+  f.innerHTML = `<b class="k-display text-xl">${ok ? "答對了！" : "可惜答錯了"}</b><p class="font-bold mt-1 whitespace-pre-line">${escapeHtml(text)}</p>`;
+}
+function nextQ() { if (GR.active) showQ(); }
+async function quitChallenge() {
+  if (BUSY || !GR.active) return;
+  if (!confirm("放棄的話，這次挑戰就算失敗，要等 " + GROW_FAIL_WAIT + " 秒才能再挑戰。確定要放棄嗎？")) return;
+  GR.active = null;
+  GR.fails += 1;
+  GR.lockUntil = Date.now() + GROW_FAIL_WAIT * 1000;
+  BUSY = true;
+  try { await save(["grow"]); } catch (e) { reportError("存檔", e); }
+  BUSY = false;
+  backToGame();
+}
+function backToGame() {
+  CH = null;
+  $("viewChallenge").classList.add("hidden");
+  $("viewGame").classList.remove("hidden");
+  renderAll();
+  window.scrollTo(0, 0);
+}
+function finishChallenge(id, to) {
+  backToGame();
+  const m = MON(id);
+  openGr(`<div class="text-center">
+      <div class="w-40 mx-auto gr-pop">${monThumb(id)}</div>
+      <h3 class="k-display text-3xl mt-3">${m.name} 升到 +${to} 了！</h3>
+      <div class="mt-1 text-2xl">${starsHtml(to)}</div>
+      <p class="font-bold mt-2">攻擊變成 <b class="text-[#2E9E6A] text-xl">${attackOf(id)}</b>（在高第、校園和 PvP 自訂對戰都有效；公平競技不算等級）</p>
+      ${to >= GROW_MAX_LV && growAttrOf(m) ? `<p class="font-bold text-[#C2410C] mt-2">已經 +3，可以拿去融合了！</p>` : ""}
+      <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-5 py-2.5">太棒了</button></div>`);
+}
+
+/* =========================================================
+   夥伴融合
+   ========================================================= */
+// 同一種夥伴放兩次，要有 2 隻以上
+function pickCount(id) { return fusePick.filter(x => x === id).length; }
+function renderFuse() {
+  if (!$("fuseGrid")) return;
+  // 放進去的夥伴如果已經不能融合（例如被別的分頁用掉），就拿出來
+  fusePick = fusePick.map(id => (id && canFuse(id) && countOf(id) >= pickCount(id)) ? id : null);
+  const slot = (k) => {
+    const id = fusePick[k], el = $(k ? "slotB" : "slotA");
+    el.classList.toggle("is-on", !!id);
+    el.innerHTML = id
+      ? `<div class="w-20">${monThumb(id)}</div><div class="text-sm font-bold mt-1">${MON(id).name}</div><div class="text-[11px] font-bold text-[#5B6B78]">${attrName(id)}・點一下拿出來</div>`
+      : `<div class="text-3xl">🥚</div><div class="text-sm font-bold text-[#5B6B78] mt-1">從下面選一隻 +3 夥伴</div>`;
+  };
+  slot(0); slot(1);
+  const boost = $("boostChk").checked;
+  const R0 = growRates(false), R1 = growRates(true);
+  const pct = x => (Math.round(x * 1000) / 10) + "%";
+  $("oddsBody").innerHTML = [
+    ["這個組合的專屬夥伴", R0.pair, R1.pair],
+    ["隨機夥伴（15 種之一）", R0.rand, R1.rand],
+    ["神獸蛋 ✨", R0.beast, R1.beast]
+  ].map(([n, a, b]) => `<tr><td>${n}</td><td class="${boost ? "text-[#9AA8B4]" : ""}">${pct(a)}</td><td class="${boost ? "text-[#C2410C]" : "text-[#9AA8B4]"}">${pct(b)}</td></tr>`).join("");
+  const ready = fusePick[0] && fusePick[1];
+  const cost = boost ? GROW_BOOST_PRICE : 0;
+  $("btnFuse").disabled = !ready;
+  $("btnFuse").style.opacity = ready ? "" : ".55";
+  $("btnFuse").textContent = ready ? (cost ? `開始融合（${cost} 金幣）` : "開始融合") : "先放進兩隻夥伴";
+  const list = ownedIds().filter(canFuse);
+  $("fuseGrid").innerHTML = list.map(id => {
+    const used = pickCount(id), left = countOf(id) - used;
+    return `<button class="gr-mon ${used ? "is-pick" : ""}" ${left > 0 ? `onclick="pickFuse('${id}')"` : "disabled"}>
+      <span class="gr-lv">+3</span>
+      ${monThumb(id)}
+      <div class="text-sm font-bold mt-1 leading-tight">${MON(id).name}${countOf(id) > 1 ? ` ×${countOf(id)}` : ""}</div>
+      <div class="text-[11px] font-bold text-[#5B6B78] leading-tight">${attrName(id)}</div>
+    </button>`;
+  }).join("") || `<p class="col-span-full text-center font-bold text-[#8C9AA6] py-6">還沒有 +3 的怪獸。先到「夥伴升等」幫高第或校園收服的怪獸升到 +3 吧！</p>`;
+}
+function pickFuse(id) {
+  if (countOf(id) - pickCount(id) <= 0) return;
+  const k = fusePick[0] ? 1 : 0;   // 先放左邊；左邊有了就放（換掉）右邊
+  fusePick[k] = id;
+  renderFuse();
+}
+function clearSlot(k) { fusePick[k] = null; renderFuse(); }
+function askFuse() {
+  const [a, b] = fusePick;
+  if (!a || !b) return;
+  const boost = $("boostChk").checked;
+  if (boost && (STU.coins || 0) < GROW_BOOST_PRICE) { msg("金幣不夠", `機率提升器要 ${GROW_BOOST_PRICE} 金幣，你現在有 ${STU.coins || 0} 金幣。\n可以不用提升器直接融合。`); return; }
+  openGr(`
+    <h3 class="k-display text-2xl">確定要融合嗎？</h3>
+    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mt-3">
+      <div class="text-center"><div class="w-24 mx-auto">${monThumb(a)}</div><div class="font-bold text-sm mt-1">${MON(a).name}</div></div>
+      <span class="gr-plus">＋</span>
+      <div class="text-center"><div class="w-24 mx-auto">${monThumb(b)}</div><div class="font-bold text-sm mt-1">${MON(b).name}</div></div>
+    </div>
+    <div class="gr-note mt-4">這兩隻夥伴會各少 1 隻，而且這兩種夥伴的等級會回到 +0。${boost ? `<br/>使用機率提升器：花 <b>${GROW_BOOST_PRICE}</b> 金幣，神獸蛋機率 23%。` : ""}</div>
+    <div class="grid grid-cols-2 gap-2 mt-5">
+      <button onclick="closeGr()" class="k-btn bg-white py-2.5">再想想</button>
+      <button onclick="doFuse()" class="k-btn k-btn--yellow py-2.5">融合！</button>
+    </div>`);
+}
+async function doFuse() {
+  if (BUSY) return;
+  const [a, b] = fusePick;
+  const boost = $("boostChk").checked;
+  BUSY = true;
+  openGr(`<p class="k-display text-2xl text-center py-6">融合中…</p>`, true);
+  await refetch();
+  // 檢查最新的資料：兩隻都還在、都是 +3
+  const okA = canFuse(a), okB = canFuse(b), enough = a === b ? countOf(a) >= 2 : true;
+  if (!okA || !okB || !enough) {
+    BUSY = false; fusePick = [null, null]; renderAll();
+    msg("不能融合", "這兩隻夥伴已經不是 +3，或數量不夠了。請重新選擇。");
+    return;
+  }
+  if (boost && (STU.coins || 0) < GROW_BOOST_PRICE) { BUSY = false; renderAll(); msg("金幣不夠", `機率提升器要 ${GROW_BOOST_PRICE} 金幣。`); return; }
+  const res = growRoll(growAttrOf(MON(a)), growAttrOf(MON(b)), boost);
+  const beast = res.kind === "beast";
+  // 用掉兩隻夥伴
+  [a, b].forEach(id => {
+    G.caught[id] = Math.max(0, (Number(G.caught[id]) || 0) - 1);
+    delete G.lv[id];
+    if (!G.caught[id]) { G.team = G.team.filter(x => x !== id); delete G.hurt[id]; }
+  });
+  const now = Date.now();
+  const egg = { k: now.toString(36) + Math.random().toString(36).slice(2, 6), id: res.id, beast, t0: now, end: now + (beast ? GROW_EGG_MIN.beast : GROW_EGG_MIN.normal) * MIN, from: [a, b], boost: boost ? 1 : 0 };
+  GR.eggs.push(egg);
+  GR.fused += 1;
+  if (boost) GR.boosts += 1;
+  try {
+    await save(["gaudi", "grow"], boost ? -GROW_BOOST_PRICE : 0);
+  } catch (e) {
+    reportError("融合存檔", e);
+    BUSY = false; await refetch(); renderAll(); closeGr();
+    return;
+  }
+  BUSY = false;
+  fusePick = [null, null];
+  $("boostChk").checked = false;
+  renderAll();
+  openGr(`<div class="gr-reveal ${beast ? "gr-reveal--beast" : "gr-reveal--normal"}">
+      <div class="w-32 mx-auto gr-pop">${eggSvg(beast)}</div>
+      <h3 class="k-display text-3xl mt-3">${beast ? "出現了神獸蛋！" : "得到一顆普通蛋！"}</h3>
+      <p class="font-bold mt-2">${beast ? "蛋殼閃著金光，裡面一定是非常厲害的神獸！" : "蛋殼暖暖的，好像有東西在裡面動。"}</p>
+      <p class="font-bold mt-1">孵化時間：${beast ? GROW_EGG_MIN.beast / 60 + " 小時" : GROW_EGG_MIN.normal + " 分鐘"}</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button onclick="closeGr()" class="k-btn bg-white py-2.5">繼續融合</button>
+      <button onclick="closeGr(); grTab('egg')" class="k-btn k-btn--yellow py-2.5">去孵蛋室</button>
+    </div>`);
+}
+
+/* =========================================================
+   孵蛋室
+   ========================================================= */
+function eggSvg(beast, ready) {
+  if (beast) return `<svg class="gr-egg ${ready ? "is-ready" : ""}" viewBox="0 0 84 100" aria-hidden="true">
+      <defs><radialGradient id="bg${ready ? 1 : 0}" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#4B3C86"/><stop offset="1" stop-color="#17112E"/></radialGradient></defs>
+      <ellipse cx="42" cy="58" rx="40" ry="42" fill="#FFD86B" opacity=".25"/>
+      <path d="M42 4C22 4 6 38 6 60a36 36 0 0 0 72 0C78 38 62 4 42 4z" fill="url(#bg${ready ? 1 : 0})" stroke="#1E2A33" stroke-width="3"/>
+      <path d="M18 52l9 6 8-8 8 9 9-8 9 7 7-5" fill="none" stroke="#FFD86B" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="30" cy="30" r="3" fill="#FFE9A8"/><circle cx="56" cy="40" r="2.2" fill="#FFE9A8"/><circle cx="48" cy="76" r="2.6" fill="#FFE9A8"/><circle cx="24" cy="72" r="1.8" fill="#FFE9A8"/>
+    </svg>`;
+  return `<svg class="gr-egg ${ready ? "is-ready" : ""}" viewBox="0 0 84 100" aria-hidden="true">
+      <path d="M42 4C22 4 6 38 6 60a36 36 0 0 0 72 0C78 38 62 4 42 4z" fill="#FFF4DA" stroke="#1E2A33" stroke-width="3"/>
+      <ellipse cx="30" cy="40" rx="7" ry="5" fill="#9ED9B8"/><ellipse cx="55" cy="58" rx="9" ry="6" fill="#9ED9B8"/><ellipse cx="33" cy="76" rx="6" ry="4" fill="#9ED9B8"/><ellipse cx="52" cy="30" rx="4" ry="3" fill="#9ED9B8"/>
+      <path d="M22 30c3-8 8-14 12-16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    </svg>`;
+}
+function fmtLeft(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return h ? `${h} 小時 ${m} 分` : `${m} 分 ${String(ss).padStart(2, "0")} 秒`;
+}
+function renderEggs() {
+  const now = Date.now();
+  $("eggList").innerHTML = GR.eggs.map(e => {
+    const total = e.end - e.t0, done = Math.min(1, Math.max(0, (now - e.t0) / Math.max(1, total)));
+    const ready = e.end <= now;
+    return `<div class="gr-egg-card ${e.beast ? "is-beast" : ""}" data-k="${e.k}">
+      ${eggSvg(e.beast, ready)}
+      <div class="flex-1 min-w-0">
+        <p class="k-display text-xl">${e.beast ? "神獸蛋" : "普通蛋"}</p>
+        <p class="text-sm font-bold opacity-80 jsLeft">${ready ? "可以孵化了！" : "還要 " + fmtLeft(e.end - now)}</p>
+        <div class="gr-bar mt-2"><div class="jsBar" style="width:${Math.round(done * 100)}%"></div></div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          ${ready
+            ? `<button onclick="hatch('${e.k}')" class="k-btn k-btn--yellow px-5 py-2">孵化！</button>`
+            : `<button onclick="speedUp('${e.k}')" class="k-btn k-btn--sm bg-white">加速器 −${GROW_SPEED.min} 分（${GROW_SPEED.price} 金幣）</button>`}
+        </div>
+      </div>
+    </div>`;
+  }).join("") || `<p class="col-span-full text-center font-bold text-[#8C9AA6] py-8">孵蛋室空空的。到「夥伴融合」把兩隻 +3 的夥伴融合成一顆蛋吧！</p>`;
+}
+// 每秒更新倒數；有蛋剛好可以孵化時，整個重畫
+function tickEggs() {
+  if (!GR) return;
+  const now = Date.now();
+  let redraw = false;
+  GR.eggs.forEach(e => {
+    const card = document.querySelector(`.gr-egg-card[data-k="${e.k}"]`);
+    if (!card) return;
+    const ready = e.end <= now;
+    if (ready && !card.querySelector(".is-ready")) { redraw = true; return; }
+    const left = card.querySelector(".jsLeft"), bar = card.querySelector(".jsBar");
+    if (left && !ready) left.textContent = "還要 " + fmtLeft(e.end - now);
+    if (bar) bar.style.width = Math.round(Math.min(1, (now - e.t0) / Math.max(1, e.end - e.t0)) * 100) + "%";
+  });
+  if (redraw) renderAll();
+  if (!$("upLock").classList.contains("hidden")) renderUp();
+}
+async function speedUp(k) {
+  if (BUSY) return;
+  const e = GR.eggs.find(x => x.k === k);
+  if (!e || e.end <= Date.now()) return;
+  if ((STU.coins || 0) < GROW_SPEED.price) { msg("金幣不夠", `加速器要 ${GROW_SPEED.price} 金幣，你現在有 ${STU.coins || 0} 金幣。`); return; }
+  BUSY = true;
+  e.end = Math.max(Date.now(), e.end - GROW_SPEED.min * MIN);
+  GR.speeds += 1;
+  try { await save(["grow"], -GROW_SPEED.price); }
+  catch (err) { reportError("存檔", err); e.end += GROW_SPEED.min * MIN; GR.speeds -= 1; }
+  BUSY = false;
+  renderAll();
+}
+async function hatch(k) {
+  if (BUSY) return;
+  BUSY = true;
+  await refetch();
+  const e = GR.eggs.find(x => x.k === k);
+  if (!e || e.end > Date.now()) { BUSY = false; renderAll(); return; }
+  const id = e.id, first = !G.everCaught[id];
+  GR.eggs = GR.eggs.filter(x => x.k !== k);
+  G.caught[id] = (Number(G.caught[id]) || 0) + 1;
+  G.everCaught[id] = true;
+  GR.hatched += 1;
+  if (e.beast) GR.beasts += 1;
+  try { await save(["gaudi", "grow"]); }
+  catch (err) { reportError("孵化存檔", err); BUSY = false; await refetch(); renderAll(); return; }
+  BUSY = false;
+  renderAll();
+  showHatch(id, e.beast, first);
+}
+function showHatch(id, beast, first) {
+  const m = MON(id), sk = SKILLS[m.skill];
+  const pic = beast
+    ? `<div class="gr-beast-frame w-56 sm:w-64 mx-auto gr-pop"><img src="${monsterImg(id)}" alt="${m.name}"/></div>`
+    : `<div class="w-48 mx-auto gr-pop">${monThumb(id)}</div>`;
+  openGr(`<div class="gr-reveal ${beast ? "gr-reveal--beast" : "gr-reveal--normal"}">
+      <p class="k-display text-lg ${beast ? "text-[#FFD86B]" : "text-[#2E7D5B]"}">${beast ? "✦ 神獸降臨 ✦" : first ? "新夥伴誕生！" : "又孵出一隻！"}</p>
+      <div class="mt-3">${pic}</div>
+      <h3 class="k-display text-4xl mt-4">${m.name}</h3>
+      <p class="font-bold mt-1">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心</p>
+      ${sk ? `<p class="font-bold mt-2 text-sm">招式「${sk.name}」：${sk.desc}</p>` : ""}
+    </div>
+    <p class="text-sm font-bold text-[#5B6B78] mt-3">牠已經加入你的夥伴，在高第的魔法建築、校園的魔法探險和 PvP 都能出戰。${beast ? `神獸倒下時會休息 ${GROW_REST_HOURS} 小時，不會消失。` : "融合夥伴倒下就會消失，不過可以再融合得到。"}</p>
+    <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">太棒了！</button>`);
+}
+
+/* =========================================================
+   融合圖鑑（不顯示配方）
+   ========================================================= */
+function dexCard(id) {
+  const seen = !!G.everCaught[id], m = MON(id);
+  if (!seen) return `<div class="text-center"><div class="gr-dex-q">？</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`;
+  return `<button class="text-center block w-full" onclick="dexInfo('${id}')">${monThumb(id)}<div class="text-xs font-bold mt-1 leading-tight">${m.name}</div></button>`;
+}
+function renderDex() {
+  const beasts = GROW_MONS.filter(m => m.kind === "beast");
+  const soon = Math.max(0, GROW_BEAST_TOTAL - beasts.length);
+  $("dexBeast").innerHTML = beasts.map(m => dexCard(m.id)).join("") +
+    Array.from({ length: soon }, () => `<div class="text-center"><div class="gr-dex-q" style="font-size:.85rem">即將登場</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`).join("");
+  $("dexBeastN").textContent = `${beasts.filter(m => G.everCaught[m.id]).length} / ${GROW_BEAST_TOTAL}`;
+  // 圖鑑用固定的打亂順序排列，看位置猜不出配方
+  const mix = id => [...id].reduce((h, c) => (h * 131 + c.charCodeAt(0)) % 9973, 7);
+  const fuse = GROW_MONS.filter(m => m.kind !== "beast").slice().sort((x, y) => mix(x.id) - mix(y.id));
+  $("dexFuse").innerHTML = fuse.map(m => dexCard(m.id)).join("");
+  $("dexFuseN").textContent = `${fuse.filter(m => G.everCaught[m.id]).length} / ${fuse.length}`;
+}
+function dexInfo(id) {
+  const m = MON(id), sk = SKILLS[m.skill], beast = isBeastId(id), n = countOf(id);
+  openGr(`<div class="text-center">
+      ${beast ? `<div class="gr-beast-frame w-52 mx-auto"><img src="${monsterImg(id)}" alt=""/></div>` : `<div class="w-44 mx-auto">${monThumb(id)}</div>`}
+      <h3 class="k-display text-3xl mt-3">${m.name}${lvOf(id) ? ` <span class="k-chip k-chip--yellow align-middle">+${lvOf(id)}</span>` : ""}</h3>
+      <p class="font-bold text-[#5B6B78]">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心・現在有 ${n} 隻</p>
+      ${sk ? `<div class="gr-note text-left mt-3"><b>招式「${sk.name}」</b><br/>${sk.desc}（每場戰鬥可以用一次）</div>` : ""}
+      <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">關閉</button></div>`);
+}

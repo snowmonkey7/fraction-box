@@ -106,8 +106,12 @@ const allGuardians = () => HAS_CAMPUS ? GUARDIANS.concat(CAMPUS_GUARDIANS) : GUA
 const allHeroes = () => HAS_CAMPUS ? [HERO, INF_HERO] : [HERO];
 if (HAS_CAMPUS) Object.assign(SKILLS, CAMPUS_SKILLS);
 // 找任何一隻角色（兩個遊戲的野生怪獸、守護精靈、紀念夥伴）
+// 夥伴的成長（grow-data.js）的融合夥伴、神獸也算進來
+const HAS_GROW = typeof GROW_MONS !== "undefined";
+if (HAS_GROW) Object.assign(SKILLS, BEAST_SKILLS);
+const allGrow = () => HAS_GROW ? GROW_MONS : [];
 function anyMon(id) {
-  return allWild().find(m => m.id === id) || allGuardians().find(m => m.id === id) || allHeroes().find(m => m.id === id);
+  return allWild().find(m => m.id === id) || allGuardians().find(m => m.id === id) || allHeroes().find(m => m.id === id) || allGrow().find(m => m.id === id);
 }
 
 const tierOf = bId => {
@@ -115,7 +119,13 @@ const tierOf = bId => {
   return (BUILDINGS.find(b => b.id === bId) || { tier: 1 }).tier;
 };
 // 夥伴的攻擊力：建築星等越高越強；稀有、傳說再加成；守護精靈比同棟怪獸強
-function attackOf(id) {
+// lvMap：這位同學的夥伴等級（不傳就用自己的 PARTNER_LV）；每升 1 級攻擊 +5%
+function attackOf(id, lvMap) {
+  const base = baseAttackOf(id);
+  return HAS_GROW ? lvBoost(base, lvOf(id, lvMap)) : base;
+}
+function baseAttackOf(id) {
+  if (HAS_GROW && isGrowId(id)) return isBeastId(id) ? GROW_ATK.beast : GROW_ATK.fuse;
   const m = allWild().find(x => x.id === id);
   if (m) return tierOf(m.b) * ATK_PER_TIER + RARITY[m.rarity].atkBonus;
   const h = allHeroes().find(x => x.id === id);
@@ -125,6 +135,7 @@ function attackOf(id) {
   return g ? tierOf(g.b) * ATK_PER_TIER + GUARDIAN_ATK_BONUS : 0;
 }
 function maxHeartsOf(id) {
+  if (HAS_GROW && isGrowId(id)) return GROW_HEARTS;
   const m = allWild().find(x => x.id === id);
   if (m) return RARITY[m.rarity].hearts;
   const g = allGuardians().find(x => x.id === id) || allHeroes().find(x => x.id === id);
@@ -147,11 +158,13 @@ function monsterImg(id, skin) {
   if (id === "gHero") return heroSkinImg(skin || HERO_SKIN);
   if (id === "gInf") return "images/campus/cboss.jpg";
   if (HAS_CAMPUS && isCampusId(id)) return campusImg(id);
+  if (HAS_GROW && isGrowId(id)) return growImg(id);
   return "images/gaudi/" + id + ".jpg";
 }
 function silhouetteImg(id) {   // 還沒收服時顯示的剪影
   if (id === "gHero" || id === "gInf") return monsterImg(id);
   if (HAS_CAMPUS && isCampusId(id)) return campusSilhouette(id);
+  if (HAS_GROW && isGrowId(id)) return growImg(id);
   return "images/gaudi/s_" + id + ".png";
 }
 
