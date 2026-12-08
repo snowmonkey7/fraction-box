@@ -78,7 +78,7 @@ function exitTeacherView() {
 }
 
 function switchTeacherTab(name) {
-  ["fraction", "campus", "gaudi", "food", "power", "grow", "pvp"].forEach(t => {
+  ["fraction", "campus", "gaudi", "food", "power", "grow", "pvp", "sec"].forEach(t => {
     document.getElementById("tchPane_" + t).classList.toggle("hidden", t !== name);
     document.getElementById("tchTabBtn_" + t).className = t === name
       ? "px-4 py-2 rounded-xl font-black text-sm bg-slate-800 text-white shadow"
@@ -115,6 +115,7 @@ async function refreshTeacherData() {
   renderCampusTeacher(list);
   renderPowerTeacher(list);
   renderGrowTeacher(list);
+  loadSecTeacher();
 
   // 統計數據
   // 測試帳號不列入班級統計
@@ -1199,4 +1200,138 @@ function renderGrowTeacher(list) {
   $t("grStatBeast").textContent = `${beasts} 隻`;
   $t("grCheckAll").checked = false;
   $t("grTableBody").innerHTML = rows.join("") || `<tr><td colspan="11" class="py-6 text-center text-slate-400">目前沒有學生。</td></tr>`;
+}
+
+
+/* =========================================================
+   帳號安全：放學後同一台裝置登入多個帳號 → 提醒老師；老師可以暫停帳號
+   資料：_devlog_<老師>  L.<裝置>.<座號>.<日期>.<時分> = 1、D.<裝置> = 裝置種類、
+         cfg = { start: "07:30", end: "16:30" }、ack.<裝置>_<日期> = 處理時間
+   ========================================================= */
+let SEC_LOG = null;
+const secDocId = () => devLogDocId(currentTeacher.id);
+async function loadSecTeacher(force) {
+  if (!currentTeacher || !document.getElementById("tchPane_sec")) return;
+  try {
+    if (isCloudMode) {
+      const doc = await withTimeout(db.collection(COLLECTION_NAME).doc(secDocId()).get());
+      SEC_LOG = doc.exists ? doc.data() : {};
+    } else SEC_LOG = getLocalStore()[secDocId()] || {};
+  } catch (e) { reportError("讀取登入紀錄", e); SEC_LOG = {}; }
+  SEC_LOG = Object.assign({ L: {}, D: {}, cfg: {}, ack: {} }, SEC_LOG);
+  const cfg = secCfg();
+  document.getElementById("secStart").value = cfg.start;
+  document.getElementById("secEnd").value = cfg.end;
+  renderSecTeacher();
+}
+function secCfg() {
+  const c = (SEC_LOG && SEC_LOG.cfg) || {};
+  return { start: /^\d\d:\d\d$/.test(c.start) ? c.start : "07:30", end: /^\d\d:\d\d$/.test(c.end) ? c.end : "16:30" };
+}
+async function saveSecCfg() {
+  const start = document.getElementById("secStart").value, end = document.getElementById("secEnd").value;
+  if (!start || !end || start >= end) { alert("請填正確的上課時間（開始要比結束早）。"); return; }
+  try { await writeDocPaths(secDocId(), { cfg: { start, end } }); SEC_LOG.cfg = { start, end }; renderSecTeacher(); alert("已儲存上課時間。"); }
+  catch (e) { reportError("儲存上課時間", e); }
+}
+// 這次登入在不在上課時間（星期一～五、上課時段內）
+function secInSchool(day, hm) {
+  const y = +day.slice(0, 4), m = +day.slice(4, 6) - 1, d = +day.slice(6, 8);
+  const wd = new Date(Date.UTC(y, m, d)).getUTCDay();
+  if (wd === 0 || wd === 6) return false;
+  const cfg = secCfg(), t = hm.slice(0, 2) + ":" + hm.slice(2, 4);
+  return t >= cfg.start && t < cfg.end;
+}
+const secFmtDay = day => `${+day.slice(4, 6)}/${+day.slice(6, 8)}`;
+const secFmtHm = hm => `${hm.slice(0, 2)}:${hm.slice(2, 4)}`;
+function secStuName(id) { const s = cachedAllStudents.find(x => x.id === id); return s ? (s.name || "") : ""; }
+// 找出要提醒的情形：同一台裝置、同一天、放學後登入 2 個以上（非測試）帳號
+function secAlerts() {
+  const out = [];
+  Object.entries(SEC_LOG.L || {}).forEach(([dev, byStu]) => {
+    const days = {};
+    Object.entries(byStu || {}).forEach(([sid, byDay]) => {
+      if (!ownsStudentId(sid) || isTestAccount(sid)) return;
+      Object.entries(byDay || {}).forEach(([day, byHm]) => {
+        const after = Object.keys(byHm || {}).filter(hm => !secInSchool(day, hm)).sort();
+        if (after.length) (days[day] = days[day] || []).push({ id: sid, hms: after });
+      });
+    });
+    Object.entries(days).forEach(([day, stus]) => {
+      if (stus.length >= 2) out.push({ dev, day, stus, key: dev + "_" + day, done: !!(SEC_LOG.ack || {})[dev + "_" + day] });
+    });
+  });
+  return out.sort((a, b) => b.day.localeCompare(a.day));
+}
+function renderSecTeacher() {
+  if (!SEC_LOG) return;
+  const all = secAlerts(), open = all.filter(a => !a.done);
+  const showDone = document.getElementById("secShowDone").checked;
+  const list = showDone ? all : open;
+  // 通知：分頁上的紅點＋上方提醒
+  const badge = document.getElementById("secBadge");
+  badge.textContent = open.length;
+  badge.classList.toggle("hidden", !open.length);
+  const banner = document.getElementById("secAlertBanner");
+  banner.classList.toggle("hidden", !open.length);
+  if (open.length) document.getElementById("secAlertText").textContent = `⚠️ 有 ${open.length} 筆「放學後同一台裝置登入多個帳號」的紀錄還沒處理。`;
+  document.getElementById("secAlertList").innerHTML = list.map(a => `
+    <div class="p-4 rounded-2xl border-2 ${a.done ? "border-slate-200 bg-slate-50" : "border-rose-300 bg-rose-50"}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-black text-slate-800">${secFmtDay(a.day)}・${escapeHtml((SEC_LOG.D || {})[a.dev] || "裝置")} <span class="text-xs text-slate-400 font-bold">編號 ${escapeHtml(a.dev.slice(-6))}</span>${a.done ? ' <span class="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">已處理</span>' : ""}</div>
+        <button onclick="ackSecAlert('${a.key}', ${a.done ? "false" : "true"})" class="bg-white border-2 border-slate-300 hover:bg-slate-100 font-bold text-xs px-3 py-1.5 rounded-xl">${a.done ? "改回未處理" : "標記已處理"}</button>
+      </div>
+      <div class="mt-2 space-y-1.5">${a.stus.map(s => {
+        const stu = cachedAllStudents.find(x => x.id === s.id), locked = stu && isLocked(stu);
+        return `<div class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="font-black">${escapeHtml(s.id)} ${escapeHtml(secStuName(s.id))}</span>
+          <span class="text-slate-500 font-bold">放學後登入：${s.hms.map(secFmtHm).join("、")}</span>
+          ${locked ? '<span class="text-xs bg-rose-500 text-white px-2 py-0.5 rounded-full">暫停中</span>' : ""}
+          <button onclick="setStudentLock('${s.id}', ${locked ? "false" : "true"})" class="${locked ? "bg-emerald-500 hover:bg-emerald-600" : "bg-rose-500 hover:bg-rose-600"} text-white font-bold text-xs px-3 py-1 rounded-lg">${locked ? "解除暫停" : "暫停帳號"}</button>
+        </div>`;
+      }).join("")}</div>
+    </div>`).join("") || `<p class="text-center text-slate-400 font-bold py-6">${showDone ? "目前沒有任何紀錄。" : "目前沒有需要處理的紀錄 👍"}</p>`;
+  // 暫停中的帳號
+  const locked = cachedAllStudents.filter(isLocked);
+  document.getElementById("secLockedList").innerHTML = locked.map(s => `
+    <span class="inline-flex items-center gap-2 bg-rose-50 border-2 border-rose-300 rounded-xl px-3 py-1.5 text-sm font-bold">
+      ${escapeHtml(s.id)} ${escapeHtml(s.name || "")}
+      <button onclick="setStudentLock('${s.id}', false)" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-lg">解除</button>
+    </span>`).join("") || `<span class="text-sm text-slate-400 font-bold">沒有暫停的帳號。</span>`;
+  // 最近 14 天的裝置
+  const since = twDayTime(Date.now() - 14 * 86400000).day;
+  const rows = Object.entries(SEC_LOG.L || {}).map(([dev, byStu]) => {
+    const items = Object.entries(byStu || {}).filter(([sid]) => ownsStudentId(sid)).map(([sid, byDay]) => {
+      const days = Object.keys(byDay || {}).filter(d => d >= since).sort();
+      return days.length ? { sid, days } : null;
+    }).filter(Boolean);
+    return items.length ? { dev, items } : null;
+  }).filter(Boolean).sort((a, b) => b.items.length - a.items.length);
+  document.getElementById("secDevBody").innerHTML = rows.map(r => `
+    <tr class="${r.items.filter(i => !isTestAccount(i.sid)).length >= 2 ? "bg-amber-50" : ""}">
+      <td class="py-2 px-3 font-bold whitespace-nowrap">${escapeHtml((SEC_LOG.D || {})[r.dev] || "裝置")}<div class="text-xs text-slate-400">編號 ${escapeHtml(r.dev.slice(-6))}</div></td>
+      <td class="py-2 px-3">${r.items.map(i => `<span class="inline-block mr-3 mb-1"><b>${escapeHtml(i.sid)} ${escapeHtml(secStuName(i.sid))}</b>${isTestAccount(i.sid) ? '<span class="text-[10px] bg-slate-200 px-1 rounded ml-1">測試</span>' : ""} <span class="text-slate-500 text-xs">${i.days.map(secFmtDay).join("、")}</span></span>`).join("")}</td>
+    </tr>`).join("") || `<tr><td colspan="2" class="py-6 text-center text-slate-400">最近 14 天沒有登入紀錄。</td></tr>`;
+}
+async function ackSecAlert(key, done) {
+  try {
+    await writeDocPaths(secDocId(), { [`ack.${key}`]: done ? Date.now() : 0 });
+    SEC_LOG.ack = SEC_LOG.ack || {};
+    if (done) SEC_LOG.ack[key] = Date.now(); else delete SEC_LOG.ack[key];
+    renderSecTeacher();
+  } catch (e) { reportError("更新處理狀態", e); }
+}
+async function setStudentLock(id, lock) {
+  id = String(id || "").trim();
+  if (!id) { alert("請輸入座號。"); return; }
+  if (!ownsStudentId(id)) { alert("這個座號不是你班上的學生。"); return; }
+  const stu = cachedAllStudents.find(s => s.id === id);
+  if (!stu) { alert("找不到這個帳號。"); return; }
+  if (lock && !confirm(`確定要暫停 ${id} ${stu.name || ""} 的帳號嗎？暫停後他不能登入任何遊戲，直到你解除。`)) return;
+  try {
+    await saveStudentFields(id, { locked: lock ? 1 : 0, lockedAt: lock ? Date.now() : 0 });
+    stu.locked = lock ? 1 : 0;
+    renderSecTeacher();
+    const inp = document.getElementById("secLockId"); if (inp && lock) inp.value = "";
+  } catch (e) { reportError(lock ? "暫停帳號" : "解除暫停", e); }
 }

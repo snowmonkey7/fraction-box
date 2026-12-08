@@ -329,7 +329,7 @@ async function saveStudentProgress(studentObj, coinDelta = 0) {
 // 每個遊戲各自存在學生資料裡的一個欄位（例如高第遊戲存在 gaudi）
 const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow"];
 // 只有老師能改的欄位：gaudiOpen = 高第遊戲開放到第幾棟（0 = 不能進入，1～4 = 開放到第幾棟）
-const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen"];
+const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "locked", "lockedAt"];
 // dressOpen = 換裝扭蛋開放幾台扭蛋機（0 = 不能玩）
 // 測試帳號：每位老師可以設定「從哪個座號開始是測試帳號」，不列入排行榜和班級統計
 function isTestAccount(id) {
@@ -478,6 +478,64 @@ function closeModal(id) {
   document.getElementById(id).classList.add("hidden");
 }
 
+/* ---------- 帳號安全：登入裝置紀錄＋老師暫停帳號 ----------
+   每台裝置第一次開網站時，在瀏覽器存一個隨機的裝置編號。
+   學生登入時記下「哪台裝置、哪個帳號、哪天幾點」，寫在 _devlog_<老師> 這份資料裡。
+   教師端會找出「放學後同一台裝置登入 2 個以上帳號」的情形提醒老師。測試帳號不記錄。 */
+const DEVICE_KEY = "kz_dev";
+function deviceId() {
+  try {
+    let d = localStorage.getItem(DEVICE_KEY);
+    if (!d || !/^d[a-z0-9]{8,}$/.test(d)) {
+      d = "d" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+      localStorage.setItem(DEVICE_KEY, d);
+    }
+    return d;
+  } catch (e) { return ""; }
+}
+const isLocked = stu => (Number(stu && stu.locked) || 0) > 0;
+const devLogDocId = teacherId => "_devlog_" + teacherId;
+function shortUA() {
+  const u = navigator.userAgent || "";
+  if (/iPad|Macintosh.*Mobile|Macintosh.*Safari.*Version/.test(u) && navigator.maxTouchPoints > 1) return "iPad";
+  if (/iPhone/.test(u)) return "iPhone";
+  if (/Android/.test(u)) return /Mobile/.test(u) ? "Android 手機" : "Android 平板";
+  if (/CrOS/.test(u)) return "Chromebook";
+  if (/Windows/.test(u)) return "Windows 電腦";
+  if (/Macintosh/.test(u)) return "Mac 電腦";
+  if (/Linux/.test(u)) return "Linux 電腦";
+  return "其他裝置";
+}
+// 台灣時間的日期（20261208）和時間（1532）
+function twDayTime(ts) {
+  const d = new Date(ts + 8 * 3600 * 1000);
+  const p = n => String(n).padStart(2, "0");
+  return { day: "" + d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()), hm: p(d.getUTCHours()) + p(d.getUTCMinutes()) };
+}
+// 寫入 "a.b.c" 這種路徑（雲端用 update，資料還不存在時改用 merge）
+async function writeDocPaths(docId, data) {
+  const toObj = (target) => { Object.entries(data).forEach(([k, v]) => { const ks = k.split("."); let o = target; ks.slice(0, -1).forEach(x => { o = o[x] = (o[x] && typeof o[x] === "object") ? o[x] : {}; }); o[ks[ks.length - 1]] = v; }); return target; };
+  if (isCloudMode) {
+    const ref = db.collection(COLLECTION_NAME).doc(docId);
+    try { await withTimeout(ref.update(data)); }
+    catch (e) { await withTimeout(ref.set(toObj({}), { merge: true })); }
+  } else {
+    const store = getLocalStore();
+    store[docId] = toObj(store[docId] || {});
+    saveLocalStore(store);
+  }
+}
+async function recordLogin(stu) {
+  try {
+    if (!stu || isTestAccount(stu.id)) return;
+    const t = teacherOfStudent(stu.id), dev = deviceId();
+    if (!t || !dev) return;
+    const { day, hm } = twDayTime(Date.now());
+    await writeDocPaths(devLogDocId(t.id), { [`L.${dev}.${stu.id}.${day}.${hm}`]: 1, [`D.${dev}`]: shortUA() });
+  } catch (e) { console.warn("登入紀錄寫入失敗", e); }
+}
+const LOCKED_MSG = "你的帳號暫停使用中，請找老師。";
+
 /* ---------- 登入狀態（同一個分頁內換遊戲不用重新登入） ---------- */
 const SESSION_KEY = "kz_student_id";
 
@@ -505,6 +563,12 @@ async function loadSessionStudentOrRedirect() {
     if (!stu) {
       clearSessionStudent();
       alert("找不到你的帳號，請重新登入。");
+      location.href = "index.html";
+      return null;
+    }
+    if (isLocked(stu)) {
+      clearSessionStudent();
+      alert(LOCKED_MSG);
       location.href = "index.html";
       return null;
     }

@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="theme.css?v=20261207a" />
+  <link rel="stylesheet" href="theme.css?v=20261208a" />
 </head>
 <body class="k-page select-none" data-title-from-site="1">
 <header class="k-board sticky top-0 z-30">
@@ -170,7 +170,7 @@
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261207a"></script>
+<script src="common.js?v=20261208a"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -200,6 +200,7 @@ async function studentLogin() {
       document.getElementById("inputStudentPin").focus();
       return;
     }
+    if (isLocked(stu)) { alert(LOCKED_MSG); return; }
   } catch (e) {
     reportError("登入", e);
     return;
@@ -208,6 +209,7 @@ async function studentLogin() {
     loginBtn.textContent = "登入";
   }
   setSessionStudent(stu.id);
+  recordLogin(stu);   // 記錄登入的裝置（測試帳號不記錄）
   showMenu(stu);
 }
 
@@ -300,7 +302,8 @@ window.onPageReady = async () => {
   try {
     if (isCloudMode && cloudError) throw cloudError;
     const stu = await fetchStudent(id);
-    if (stu) showMenu(stu); else clearSessionStudent();
+    if (stu && isLocked(stu)) { clearSessionStudent(); alert(LOCKED_MSG); }
+    else if (stu) showMenu(stu); else clearSessionStudent();
   } catch (e) {
     reportError("讀取學生資料", e);
   }
