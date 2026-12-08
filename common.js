@@ -534,7 +534,52 @@ async function recordLogin(stu) {
     await writeDocPaths(devLogDocId(t.id), { [`L.${dev}.${stu.id}.${day}.${hm}`]: 1, [`D.${dev}`]: shortUA() });
   } catch (e) { console.warn("登入紀錄寫入失敗", e); }
 }
-const LOCKED_MSG = "你的帳號暫停使用中，請找老師。";
+const LOCKED_MSG = "你的帳號暫停使用中，請於上課日找老師解鎖。";
+
+/* ---------- 遊戲開放時間：每天 06:30～22:30（台灣時間），測試帳號不受限制 ---------- */
+const PLAY_START = "0630", PLAY_END = "2230";
+const PLAY_HOURS_MSG = "現在不是遊戲開放時間喔！\n遊戲開放時間：每天 6:30～22:30，先好好休息吧 😴";
+const inPlayHours = () => { const hm = twDayTime(Date.now()).hm; return hm >= PLAY_START && hm < PLAY_END; };
+const outOfPlayHours = stu => !!stu && !isTestAccount(stu.id) && !inPlayHours();
+// 遊戲中每 30 秒檢查一次，到了 22:30 就請學生下線（onClose 可以先存檔）
+let playWatchTimer = null;
+function startPlayHoursWatch(stu, onClose) {
+  if (!stu || isTestAccount(stu.id) || playWatchTimer) return;
+  playWatchTimer = setInterval(async () => {
+    if (inPlayHours()) return;
+    clearInterval(playWatchTimer);
+    try { if (onClose) await onClose(); } catch (e) {}
+    clearSessionStudent();
+    alert("時間到了！今天的遊戲時間結束囉，明天 6:30 再來玩 👋");
+    location.href = "index.html";
+  }, 30000);
+}
+
+/* ---------- 給學生的公告：每個公告只跳出一次 ---------- */
+const NOTICE_ID = "n20261208";
+const NOTICE_HTML = `<p class="k-display text-2xl">📢 重要公告</p>
+  <ol class="mt-3 space-y-3 font-bold text-[#1E2A33] leading-relaxed list-decimal pl-6">
+    <li>為讓大家有充足的休息時間，遊戲開放時間為：<span class="text-[#E0457B]">6:30～22:30</span></li>
+    <li>不要請別人幫忙打遊戲，老師發現可疑登入會直接將帳號鎖起來，請於上課日找老師解鎖。</li>
+  </ol>`;
+function showNoticeOnce(stu) {
+  if (!stu || document.getElementById("noticeModal")) return;
+  let seenLocal = "";
+  try { seenLocal = localStorage.getItem("kz_notice_" + stu.id) || ""; } catch (e) {}
+  if (stu.noticeSeen === NOTICE_ID || seenLocal === NOTICE_ID) return;
+  const wrap = document.createElement("div");
+  wrap.id = "noticeModal";
+  wrap.className = "fixed inset-0 z-[70] k-overlay flex items-center justify-center p-4";
+  wrap.innerHTML = `<div class="k-modal max-w-lg w-full p-6">${NOTICE_HTML}
+    <button type="button" id="noticeOk" class="k-btn k-btn--yellow w-full mt-5 text-lg py-3">我知道了</button></div>`;
+  document.body.appendChild(wrap);
+  document.getElementById("noticeOk").onclick = async () => {
+    wrap.remove();
+    try { localStorage.setItem("kz_notice_" + stu.id, NOTICE_ID); } catch (e) {}
+    stu.noticeSeen = NOTICE_ID;
+    try { await saveStudentFields(stu.id, { noticeSeen: NOTICE_ID }); } catch (e) { console.warn("公告已讀寫入失敗", e); }
+  };
+}
 
 /* ---------- 登入狀態（同一個分頁內換遊戲不用重新登入） ---------- */
 const SESSION_KEY = "kz_student_id";
@@ -572,6 +617,13 @@ async function loadSessionStudentOrRedirect() {
       location.href = "index.html";
       return null;
     }
+    if (outOfPlayHours(stu)) {
+      clearSessionStudent();
+      alert(PLAY_HOURS_MSG);
+      location.href = "index.html";
+      return null;
+    }
+    startPlayHoursWatch(stu);
     return stu;
   } catch (e) {
     reportError("讀取學生資料", e);

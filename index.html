@@ -170,7 +170,7 @@
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261208a"></script>
+<script src="common.js?v=20261208b"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -201,6 +201,7 @@ async function studentLogin() {
       return;
     }
     if (isLocked(stu)) { alert(LOCKED_MSG); return; }
+    if (outOfPlayHours(stu)) { alert(PLAY_HOURS_MSG); return; }
   } catch (e) {
     reportError("登入", e);
     return;
@@ -214,6 +215,8 @@ async function studentLogin() {
 }
 
 function showMenu(stu) {
+  showNoticeOnce(stu);
+  startPlayHoursWatch(stu);
   const gi = document.getElementById("gaudiIcon");
   if (gi && typeof BUILDING_ART !== "undefined") gi.innerHTML = BUILDING_ART.sagrada;
   document.getElementById("viewLogin").classList.add("hidden");
@@ -303,6 +306,7 @@ window.onPageReady = async () => {
     if (isCloudMode && cloudError) throw cloudError;
     const stu = await fetchStudent(id);
     if (stu && isLocked(stu)) { clearSessionStudent(); alert(LOCKED_MSG); }
+    else if (stu && outOfPlayHours(stu)) { clearSessionStudent(); alert(PLAY_HOURS_MSG); }
     else if (stu) showMenu(stu); else clearSessionStudent();
   } catch (e) {
     reportError("讀取學生資料", e);
