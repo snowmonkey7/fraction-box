@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="theme.css?v=20261208a" />
+  <link rel="stylesheet" href="theme.css?v=20261212a" />
 </head>
 <body class="k-page select-none" data-title-from-site="1">
 <header class="k-board sticky top-0 z-30">
@@ -71,10 +71,45 @@
       <div class="text-right">
         <div class="k-wallet text-2xl"><span class="k-coin text-xl"></span><span id="menuCoins">0</span></div>
         <p class="text-xs font-bold text-[#5B6B78] mt-1.5">金幣在所有遊戲都能用</p>
+        <button type="button" onclick="showNotices()" class="k-btn k-btn--sm mt-2">📢 公告</button>
       </div>
     </div>
 
-    <div class="grid md:grid-cols-2 gap-8 md:gap-10">
+    <!-- 第一層：兩個大區塊 -->
+    <div id="menuHub" class="grid md:grid-cols-2 gap-8 md:gap-10">
+      <button type="button" onclick="openMenuGroup('partner')" class="k-game k-game--tilt-l k-slap text-left">
+        <div class="k-game-top px-6 pt-6 pb-5 flex items-end justify-between" style="background:#FFD9A8">
+          <div class="k-game-icon" aria-hidden="true">🐉</div>
+          <span class="k-chip mr-2">4 個遊戲</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">魔法夥伴</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">抓寶・戰鬥・養成・對戰</p>
+          <p class="text-sm mt-3 leading-relaxed">校園的魔法探險、高第的魔法建築、夥伴的成長、PvP 競技場。收服夥伴、讓牠們變強，再和同學一較高下！</p>
+          <div class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">打開看看</div>
+        </div>
+      </button>
+      <button type="button" onclick="openMenuGroup('other')" class="k-game k-game--tilt-r k-slap text-left">
+        <div class="k-game-top k-game-top--math px-6 pt-6 pb-5 flex items-end justify-between">
+          <div class="k-game-icon" aria-hidden="true">🎲</div>
+          <span class="k-chip mr-2">3 個遊戲</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">其他遊戲</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">盲盒・美食・力量</p>
+          <p class="text-sm mt-3 leading-relaxed">充滿分數的盲盒店、對稱的美食街、小小的力量。答題收集公仔、經營美食街、挑戰科學關卡。</p>
+          <div class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">打開看看</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- 第二層：魔法夥伴 -->
+    <div id="menuGroup_partner" class="hidden">
+      <div class="flex items-center gap-3 mb-6">
+        <button type="button" onclick="openMenuGroup('')" class="k-btn k-btn--sm">← 回到選單</button>
+        <h2 class="k-display text-2xl">🐉 魔法夥伴</h2>
+      </div>
+      <div class="grid md:grid-cols-2 gap-8 md:gap-10">
       <a href="campus.html" id="campusCard" class="k-game k-game--tilt-l k-slap">
         <div id="campusTape" class="k-tape hidden">還沒開放</div>
         <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#BFE8D6">
@@ -88,19 +123,7 @@
           <div id="campusBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
         </div>
       </a>
-      <a href="fraction.html" class="k-game k-game--tilt-r k-slap">
-        <div class="k-game-top k-game-top--math px-6 pt-5 pb-4 flex items-end justify-between">
-          <div class="k-game-icon" aria-hidden="true">🎁</div>
-          <span class="k-chip k-chip--math">數學</span>
-        </div>
-        <div class="px-6 pt-4 pb-6">
-          <h3 class="k-display text-3xl">充滿分數的盲盒店</h3>
-          <p class="text-sm font-bold text-[#5B6B78] mt-1">異分母分數的加減</p>
-          <p class="text-sm mt-3 leading-relaxed">答對 3 題抽 1 個盲盒，把 18 款公仔全部收集起來。抽到重複的會變成碎片和金幣。</p>
-          <div class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
-        </div>
-      </a>
-      <a href="gaudi.html" id="gaudiCard" class="k-game k-game--tilt-l k-slap">
+      <a href="gaudi.html" id="gaudiCard" class="k-game k-game--tilt-r k-slap">
         <div id="gaudiTape" class="k-tape hidden">還沒開放</div>
         <div class="k-game-top k-game-top--chi px-6 pt-5 pb-4 flex items-end justify-between">
           <div class="k-game-icon p-1" aria-hidden="true" id="gaudiIcon">🏛️</div>
@@ -111,6 +134,54 @@
           <p class="text-sm font-bold text-[#5B6B78] mt-1">〈高第的魔法建築〉</p>
           <p class="text-sm mt-3 leading-relaxed">走進高第的四棟建築，答題收服怪獸，再帶著夥伴挑戰守護精靈。</p>
           <div id="gaudiBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
+        </div>
+      </a>
+      <a href="grow.html" id="growCard" class="k-game k-game--tilt-l k-slap">
+        <div id="growTape" class="k-tape hidden">還沒開放</div>
+        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#BFE6CF">
+          <div class="k-game-icon overflow-hidden" aria-hidden="true" style="background:#261A45"><img src="images/grow/sh01.jpg" alt="" class="w-full h-full object-cover"/></div>
+          <span class="k-chip k-chip--chi mr-12">國語・閱讀</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">夥伴的成長</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">閱讀測驗（含成語故事）・夥伴升等與融合</p>
+          <p class="text-sm mt-3 leading-relaxed">讀懂文章幫夥伴升到 +3，再把兩隻夥伴融合成蛋，孵出新夥伴，運氣好還會出現神獸！</p>
+          <div id="growBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
+        </div>
+      </a>
+      <a href="pvp.html" id="pvpCard" class="k-game k-game--tilt-r k-slap">
+        <div id="pvpTape" class="k-tape hidden">還沒開放</div>
+        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#B9C4F2">
+          <div class="k-game-icon" aria-hidden="true">⚔️</div>
+          <span class="k-chip k-chip--yellow mr-12">對戰</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">PvP 競技場</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">帶著高第魔法建築的夥伴</p>
+          <p class="text-sm mt-3 leading-relaxed">和同學線上搶答對戰！選角、禁角，3 打 3，先答對的人攻擊。只有老師開放的時候才能玩。</p>
+          <div id="pvpBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
+        </div>
+      </a>
+      </div>
+    </div>
+
+    <!-- 第二層：其他遊戲 -->
+    <div id="menuGroup_other" class="hidden">
+      <div class="flex items-center gap-3 mb-6">
+        <button type="button" onclick="openMenuGroup('')" class="k-btn k-btn--sm">← 回到選單</button>
+        <h2 class="k-display text-2xl">🎲 其他遊戲</h2>
+      </div>
+      <div class="grid md:grid-cols-2 gap-8 md:gap-10">
+      <a href="fraction.html" class="k-game k-game--tilt-l k-slap">
+        <div class="k-game-top k-game-top--math px-6 pt-5 pb-4 flex items-end justify-between">
+          <div class="k-game-icon" aria-hidden="true">🎁</div>
+          <span class="k-chip k-chip--math">數學</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">充滿分數的盲盒店</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">異分母分數的加減</p>
+          <p class="text-sm mt-3 leading-relaxed">答對 3 題抽 1 個盲盒，把 18 款公仔全部收集起來。抽到重複的會變成碎片和金幣。</p>
+          <div class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
         </div>
       </a>
       <a href="food.html" id="foodCard" class="k-game k-game--tilt-r k-slap">
@@ -139,38 +210,13 @@
           <div id="powerBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
         </div>
       </a>
-      <a href="grow.html" id="growCard" class="k-game k-game--tilt-r k-slap">
-        <div id="growTape" class="k-tape hidden">還沒開放</div>
-        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#BFE6CF">
-          <div class="k-game-icon overflow-hidden" aria-hidden="true" style="background:#261A45"><img src="images/grow/sh01.jpg" alt="" class="w-full h-full object-cover"/></div>
-          <span class="k-chip k-chip--chi mr-12">國語・閱讀</span>
-        </div>
-        <div class="px-6 pt-4 pb-6">
-          <h3 class="k-display text-3xl">夥伴的成長</h3>
-          <p class="text-sm font-bold text-[#5B6B78] mt-1">白話文閱讀測驗・夥伴升等與融合</p>
-          <p class="text-sm mt-3 leading-relaxed">讀懂文章幫夥伴升到 +3，再把兩隻夥伴融合成蛋，孵出新夥伴，運氣好還會出現神獸！</p>
-          <div id="growBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
-        </div>
-      </a>
-      <a href="pvp.html" id="pvpCard" class="k-game k-game--tilt-l k-slap">
-        <div id="pvpTape" class="k-tape hidden">還沒開放</div>
-        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#B9C4F2">
-          <div class="k-game-icon" aria-hidden="true">⚔️</div>
-          <span class="k-chip k-chip--yellow mr-12">對戰</span>
-        </div>
-        <div class="px-6 pt-4 pb-6">
-          <h3 class="k-display text-3xl">PvP 競技場</h3>
-          <p class="text-sm font-bold text-[#5B6B78] mt-1">帶著高第魔法建築的夥伴</p>
-          <p class="text-sm mt-3 leading-relaxed">和同學線上搶答對戰！選角、禁角，3 打 3，先答對的人攻擊。只有老師開放的時候才能玩。</p>
-          <div id="pvpBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
-        </div>
-      </a>
+      </div>
     </div>
   </section>
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261208b"></script>
+<script src="common.js?v=20261212a"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -214,7 +260,19 @@ async function studentLogin() {
   showMenu(stu);
 }
 
+// 遊戲目錄分兩層：先選「魔法夥伴／其他遊戲」，再選遊戲（記住上次打開哪一區，從遊戲回來時直接回到那一區）
+function openMenuGroup(g) {
+  if (g !== "partner" && g !== "other") g = "";
+  document.getElementById("menuHub").classList.toggle("hidden", !!g);
+  ["partner", "other"].forEach(x => document.getElementById("menuGroup_" + x).classList.toggle("hidden", x !== g));
+  try { sessionStorage.setItem("kz_menu_group", g); } catch (e) {}
+  window.scrollTo({ top: 0 });
+}
+
 function showMenu(stu) {
+  let g = "";
+  try { g = sessionStorage.getItem("kz_menu_group") || ""; } catch (e) {}
+  openMenuGroup(g);
   showNoticeOnce(stu);
   startPlayHoursWatch(stu);
   const gi = document.getElementById("gaudiIcon");
@@ -291,6 +349,7 @@ function setOpenCard(key, open) {
 
 function indexLogout() {
   clearSessionStudent();
+  try { sessionStorage.removeItem("kz_menu_group"); } catch (e) {}
   document.getElementById("viewMenu").classList.add("hidden");
   document.getElementById("viewLogin").classList.remove("hidden");
   document.getElementById("btnLogout").classList.add("hidden");

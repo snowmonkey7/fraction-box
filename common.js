@@ -555,31 +555,57 @@ function startPlayHoursWatch(stu, onClose) {
   }, 30000);
 }
 
-/* ---------- 給學生的公告：每個公告只跳出一次 ---------- */
-const NOTICE_ID = "n20261208";
-const NOTICE_HTML = `<p class="k-display text-2xl">📢 重要公告</p>
-  <ol class="mt-3 space-y-3 font-bold text-[#1E2A33] leading-relaxed list-decimal pl-6">
-    <li>為讓大家有充足的休息時間，遊戲開放時間為：<span class="text-[#E0457B]">6:30～22:30</span></li>
-    <li>不要請別人幫忙打遊戲，老師發現可疑登入會直接將帳號鎖起來，請於上課日找老師解鎖。</li>
-  </ol>`;
-function showNoticeOnce(stu) {
-  if (!stu || document.getElementById("noticeModal")) return;
-  let seenLocal = "";
-  try { seenLocal = localStorage.getItem("kz_notice_" + stu.id) || ""; } catch (e) {}
-  if (stu.noticeSeen === NOTICE_ID || seenLocal === NOTICE_ID) return;
+/* ---------- 給學生的公告：新公告登入後跳出一次；首頁「📢 公告」可以隨時再看全部 ---------- */
+// 新公告加在最前面，id 不要重複
+const NOTICES = [
+  { id: "n20261212", date: "12/12", title: "🎄 下週活動預告", html: `
+    <p>聖誕節快到了！同時也要恭喜全班同學，<b>作業大部分都完成了</b>（可能還有零星幾頁，沒關係，慢慢補完就好）👏</p>
+    <p class="mt-3">所以<b>下週開始</b>會有<span class="text-[#E0457B]">聖誕節相關的活動任務</span>，完成任務就能獲得隨機獎勵：</p>
+    <p class="mt-2 text-lg">🧪 道具　💰 金幣　🥚 神獸蛋</p>
+    <p class="mt-2">獎品應有盡有！！！敬請期待 🎁</p>` },
+  { id: "n20261208", date: "12/8", title: "📢 重要公告", html: `
+    <ol class="space-y-2 list-decimal pl-6">
+      <li>為讓大家有充足的休息時間，遊戲開放時間為：<span class="text-[#E0457B]">6:30～22:30</span></li>
+      <li>不要請別人幫忙打遊戲，老師發現可疑登入會直接將帳號鎖起來，請於上課日找老師解鎖。</li>
+    </ol>` }
+];
+const NOTICE_ID = NOTICES[0].id;
+function noticeSeenList(stu) {
+  const seen = new Set();
+  if (stu && stu.noticeSeen) seen.add(stu.noticeSeen);
+  try { (localStorage.getItem("kz_notice_" + (stu && stu.id)) || "").split(",").forEach(x => x && seen.add(x)); } catch (e) {}
+  return seen;
+}
+function openNoticeModal(list, onClose) {
+  if (document.getElementById("noticeModal")) return;
   const wrap = document.createElement("div");
   wrap.id = "noticeModal";
   wrap.className = "fixed inset-0 z-[70] k-overlay flex items-center justify-center p-4";
-  wrap.innerHTML = `<div class="k-modal max-w-lg w-full p-6">${NOTICE_HTML}
+  wrap.innerHTML = `<div class="k-modal max-w-lg w-full p-6 max-h-[85vh] overflow-y-auto">
+    ${list.map((n, i) => `<div class="${i ? "mt-5 pt-5 border-t-2 border-dashed border-[#1E2A33]/20" : ""}">
+      <p class="k-display text-2xl">${n.title}<span class="text-sm font-bold text-[#5B6B78] ml-2">${n.date}</span></p>
+      <div class="mt-3 font-bold text-[#1E2A33] leading-relaxed">${n.html}</div></div>`).join("")}
     <button type="button" id="noticeOk" class="k-btn k-btn--yellow w-full mt-5 text-lg py-3">我知道了</button></div>`;
   document.body.appendChild(wrap);
-  document.getElementById("noticeOk").onclick = async () => {
-    wrap.remove();
-    try { localStorage.setItem("kz_notice_" + stu.id, NOTICE_ID); } catch (e) {}
+  document.getElementById("noticeOk").onclick = () => { wrap.remove(); if (onClose) onClose(); };
+}
+// 登入後：還沒看過的公告跳出來一次
+function showNoticeOnce(stu) {
+  if (!stu) return;
+  const seen = noticeSeenList(stu);
+  // 看過某一則，就代表比它舊的也都看過了
+  const k = NOTICES.findIndex(n => seen.has(n.id));
+  const unseen = k < 0 ? NOTICES : NOTICES.slice(0, k);
+  if (!unseen.length) return;
+  openNoticeModal(unseen, async () => {
+    const all = NOTICES.map(n => n.id);
+    try { localStorage.setItem("kz_notice_" + stu.id, all.join(",")); } catch (e) {}
     stu.noticeSeen = NOTICE_ID;
     try { await saveStudentFields(stu.id, { noticeSeen: NOTICE_ID }); } catch (e) { console.warn("公告已讀寫入失敗", e); }
-  };
+  });
 }
+// 首頁「📢 公告」按鈕：看全部公告
+function showNotices() { openNoticeModal(NOTICES); }
 
 /* ---------- 登入狀態（同一個分頁內換遊戲不用重新登入） ---------- */
 const SESSION_KEY = "kz_student_id";

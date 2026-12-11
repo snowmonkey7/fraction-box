@@ -575,7 +575,7 @@ const HELP_PAGES = () => {
       </ol>
       <p class="mt-2">升等和融合出來的夥伴，回到高第、校園和 PvP 都能出戰。</p>` },
     { t: "① 夥伴升等", h: `
-      <p>在「夥伴升等」點一隻夥伴，就會出現一篇白話文閱讀測驗。題目都是同一篇文章的題組，要<b>連續答對</b>才算成功：</p>
+      <p>在「夥伴升等」點一隻夥伴，就會出現一篇閱讀測驗（生活文章或成語故事）。題目都是同一篇文章的題組，要<b>連續答對</b>才算成功：</p>
       <table class="gr-odds w-full mt-2 text-sm font-bold"><tr><th>升等</th><th>連續答對</th><th>攻擊</th></tr>
         <tr><td>+0 → +1</td><td>2 題</td><td>+5%</td></tr><tr><td>+1 → +2</td><td>3 題</td><td>+10%</td></tr><tr><td>+2 → +3</td><td>5 題</td><td>+15%</td></tr></table>
       <ul class="list-disc pl-6 mt-2 space-y-1">
