@@ -92,12 +92,12 @@
       <button type="button" onclick="openMenuGroup('other')" class="k-game k-game--tilt-r k-slap text-left">
         <div class="k-game-top k-game-top--math px-6 pt-6 pb-5 flex items-end justify-between">
           <div class="k-game-icon" aria-hidden="true">🎲</div>
-          <span class="k-chip mr-2">3 個遊戲</span>
+          <span class="k-chip mr-2">4 個遊戲</span>
         </div>
         <div class="px-6 pt-4 pb-6">
           <h3 class="k-display text-3xl">其他遊戲</h3>
-          <p class="text-sm font-bold text-[#5B6B78] mt-1">盲盒・美食・力量</p>
-          <p class="text-sm mt-3 leading-relaxed">充滿分數的盲盒店、對稱的美食街、小小的力量。答題收集公仔、經營美食街、挑戰科學關卡。</p>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">盲盒・美食・力量・偵探</p>
+          <p class="text-sm mt-3 leading-relaxed">充滿分數的盲盒店、對稱的美食街、小小的力量、鬧彆扭偵探工作坊。收集公仔、經營美食街、點亮世界，還有新案件等你破解！</p>
           <div class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">打開看看</div>
         </div>
       </button>
@@ -210,13 +210,26 @@
           <div id="powerBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
         </div>
       </a>
+      <a href="detective.html" id="detectiveCard" class="k-game k-game--tilt-r k-slap">
+        <div id="detectiveTape" class="k-tape hidden">還沒開放</div>
+        <div class="k-game-top px-6 pt-5 pb-4 flex items-end justify-between" style="background:#EBD9B4">
+          <div class="k-game-icon" aria-hidden="true">🕵️</div>
+          <span class="k-chip k-chip--chi mr-12">國語＋數學・新遊戲</span>
+        </div>
+        <div class="px-6 pt-4 pb-6">
+          <h3 class="k-display text-3xl">鬧彆扭偵探工作坊</h3>
+          <p class="text-sm font-bold text-[#5B6B78] mt-1">〈男生說，女生說〉・面積</p>
+          <p class="text-sm mt-3 leading-relaxed">男生說一套、女生說一套！分辨事實和刻板印象、量出面積找證據，再自己設計一個讓大家和好的場地。</p>
+          <div id="detectiveBtn" class="mt-5 k-btn k-btn--yellow px-6 py-2.5 text-lg">進入遊戲</div>
+        </div>
+      </a>
       </div>
     </div>
   </section>
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261212a"></script>
+<script src="common.js?v=20261212b"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -310,6 +323,7 @@ function showMenu(stu) {
   setPvpCard(isPvpOpen(stu));
   // 小小的力量
   setOpenCard("power", isPowerOpen(stu));
+  setOpenCard("detective", isDetectiveOpen(stu));
   // 夥伴的成長
   setOpenCard("grow", isGrowOpen(stu));
   // 校園的魔法探險：補償禮物（自選一隻特殊角色，每人一次）

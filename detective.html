@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鬧彆扭偵探工作坊</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="theme.css?v=20261212a" />
+  <style>
+    /* ---- 鬧彆扭偵探工作坊：牛皮紙卷宗 + 藍圖方格 ---- */
+    :root { --kraft: #EBD9B4; --kraft-d: #D9C192; --paper: #FFFCF3; --blueprint: #24476B; --boy: #3E7BD6; --girl: #E0457B; }
+    html { background: #E9DFC9; }
+    body.dt-page { min-height: 100vh; color: var(--ink); background-color: #E9DFC9;
+      background-image: linear-gradient(rgba(36,71,107,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(36,71,107,.06) 1px, transparent 1px);
+      background-size: 28px 28px; }
+    .dt-folder { position: relative; background: var(--kraft); border: 3px solid var(--ink); border-radius: 6px 22px 22px 22px; box-shadow: 5px 5px 0 var(--ink); }
+    .dt-folder::before { content: ""; position: absolute; left: -3px; top: -18px; width: 38%; height: 18px; background: var(--kraft-d);
+      border: 3px solid var(--ink); border-bottom: none; border-radius: 12px 12px 0 0; }
+    .dt-paper { background: var(--paper); border: 2.5px solid var(--ink); border-radius: 16px; }
+    .dt-case { position: relative; text-align: left; background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; padding: 1rem; box-shadow: 4px 4px 0 var(--ink); transition: transform .12s; }
+    .dt-case:hover:not(:disabled) { transform: translateY(-2px) rotate(-.4deg); }
+    .dt-case:disabled { opacity: .55; cursor: not-allowed; box-shadow: 2px 2px 0 var(--ink); }
+    .dt-stamp { position: absolute; top: .6rem; right: .6rem; transform: rotate(-12deg); border: 3px solid #C0392B; color: #C0392B; border-radius: 8px;
+      font-family: var(--display); font-weight: 700; padding: .05rem .5rem; font-size: .95rem; background: rgba(255,255,255,.6); }
+    .dt-stamp.is-perfect { border-color: #B7791F; color: #B7791F; }
+    .dt-steps { display: flex; gap: .35rem; flex-wrap: wrap; }
+    .dt-steps span { font-weight: 900; font-size: .82rem; padding: .25rem .7rem; border-radius: 999px; border: 2.5px solid #9AA8B4; background: #fff; color: #7A8794; }
+    .dt-steps span.is-now { border-color: var(--ink); background: #FFE07A; color: var(--ink); }
+    .dt-steps span.is-done { border-color: var(--ink); background: #3DBE7A; color: #fff; }
+    .dt-say { position: relative; border: 3px solid var(--ink); border-radius: 18px; padding: .8rem 1rem; background: #fff; font-weight: 700; line-height: 1.75; }
+    .dt-say.boy { border-left: 10px solid var(--boy); }
+    .dt-say.girl { border-left: 10px solid var(--girl); }
+    .dt-who { font-family: var(--display); font-size: 1.05rem; }
+    .dt-who.boy { color: var(--boy); } .dt-who.girl { color: var(--girl); }
+    .k-qtext { font-size: 1.2rem; line-height: 1.7; font-weight: 700; }
+    .k-opt-txt { font-size: 1.05rem; font-weight: 700; line-height: 1.5; }
+    .dt-fb { border: 3px solid var(--ink); border-radius: 16px; padding: .8rem 1rem; font-weight: 700; line-height: 1.7; }
+    .dt-fb.ok { background: #DDF5E7; } .dt-fb.no { background: #FFE9E3; }
+    .dt-note { border: 2.5px dashed #9C8250; border-radius: 14px; background: #FFF8E2; padding: .6rem .9rem; }
+    .dt-note li { font-weight: 700; font-size: .92rem; line-height: 1.6; }
+    .dt-map { background: #fff; border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; }
+    .dt-map svg, .dt-board svg { display: block; width: 100%; height: auto; touch-action: none; }
+    @media (max-width: 640px) { .dt-map { overflow-x: auto; } .dt-map svg { min-width: 540px; } }
+    .dt-board { background: #F2F7FC; border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; }
+    .dt-cond li { display: flex; gap: .5rem; align-items: flex-start; font-weight: 700; font-size: .92rem; line-height: 1.5; padding: .2rem 0; }
+    .dt-cond .ic { flex-shrink: 0; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2.5px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 900; background: #fff; }
+    .dt-cond li.ok .ic { background: #3DBE7A; color: #fff; }
+    .dt-cond li.no .ic { background: #FFE07A; }
+    .dt-tool { border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 900; padding: .35rem .7rem; box-shadow: 0 3px 0 var(--ink); }
+    .dt-tool:active { transform: translateY(3px); box-shadow: none; }
+    .dt-tool.is-on { background: #FFE07A; }
+    .dt-step { display: inline-flex; align-items: center; border: 2.5px solid var(--ink); border-radius: 12px; overflow: hidden; background: #fff; }
+    .dt-step button { width: 2rem; height: 2rem; font-weight: 900; font-size: 1.1rem; background: #F2F4F7; }
+    .dt-step span { min-width: 2.2rem; text-align: center; font-weight: 900; }
+    .dt-zone { border: 2.5px solid var(--ink); border-radius: 999px; padding: .2rem .75rem; font-weight: 900; font-size: .85rem; }
+    .dt-zone.is-on { box-shadow: 0 0 0 3px var(--ink); }
+    .dt-badge { font-size: 3.5rem; line-height: 1; }
+    @media (prefers-reduced-motion: reduce) { .dt-case:hover { transform: none; } }
+  </style>
+</head>
+<body class="dt-page select-none">
+<header class="k-board sticky top-0 z-30">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h1 class="k-board-title text-2xl md:text-3xl truncate">鬧彆扭偵探工作坊</h1>
+      <p class="k-board-sub text-xs font-medium mt-0.5">查清真相・量出面積・設計和好方案</p>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <span class="k-wallet text-base bg-white"><span class="k-coin"></span><span id="dtCoins">0</span></span>
+      <span id="syncBadge" class="k-chip bg-slate-100 text-slate-600">連線檢查中...</span>
+      <button onclick="location.href='index.html'" class="k-btn k-btn--sm bg-white">遊戲目錄</button>
+      <button onclick="clearSessionStudent(); location.href='index.html'" class="k-btn k-btn--tomato k-btn--sm">登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-7">
+  <div id="viewLoading" class="dt-paper p-8 text-center font-bold">讀取中…</div>
+
+  <section id="viewLocked" class="hidden dt-folder p-8 mt-4 text-center">
+    <p class="k-display text-2xl">偵探社還沒開門</p>
+    <p class="text-[#5B6B78] font-bold mt-2">等老師開放案件後，再回來辦案吧！</p>
+    <button onclick="location.href='index.html'" class="k-btn k-btn--yellow px-6 py-2 mt-5">回到遊戲目錄</button>
+  </section>
+
+  <!-- 案件總覽 -->
+  <section id="viewHome" class="hidden">
+    <div class="dt-folder p-5 md:p-6 mt-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="k-nametag text-lg"><span id="dtStuId" class="k-nt-id"></span><span id="dtStuName" class="k-nt-name"></span></span>
+          <p class="k-display text-2xl mt-3">🕵️ 偵探社檔案櫃</p>
+          <p class="font-bold text-[#41525E] mt-1">班上有人鬧彆扭了！男生說一套、女生說一套。查清證詞、量出面積，再設計一個讓大家和好的方案。</p>
+        </div>
+        <div class="text-right">
+          <p class="k-display text-3xl"><span id="dtSolved">0</span> / <span id="dtTotal">8</span></p>
+          <p class="text-sm font-bold text-[#5B6B78]">已破案</p>
+          <button onclick="openHelp()" class="k-btn k-btn--yellow k-btn--sm mt-2">📖 怎麼辦案</button>
+        </div>
+      </div>
+      <div id="caseGrid" class="grid sm:grid-cols-2 gap-4 mt-5"></div>
+    </div>
+  </section>
+
+  <!-- 辦案中 -->
+  <section id="viewCase" class="hidden">
+    <div class="dt-folder p-4 md:p-6 mt-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-[#6B5A35]" id="csPlace"></p>
+          <p class="k-display text-2xl leading-tight" id="csTitle"></p>
+        </div>
+        <div class="dt-steps" id="csSteps"></div>
+      </div>
+      <div id="csBody" class="mt-4"></div>
+      <div class="flex justify-between items-center mt-5 gap-2">
+        <button onclick="leaveCase()" class="k-btn k-btn--sm bg-white">回到檔案櫃</button>
+        <button id="csNext" class="hidden k-btn k-btn--yellow px-6 py-2.5">下一步</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modalDt" class="hidden fixed inset-0 z-50 k-overlay flex items-center justify-center p-4" onclick="if(event.target===this && !this.dataset.lock) closeDt()">
+  <div class="k-modal max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 md:p-6" id="modalDtBody"></div>
+</div>
+
+<script src="config.js?v=20261129a"></script>
+<script src="common.js?v=20261212b"></script>
+<script src="detective-data.js?v=20261212b"></script>
+<script src="detective.js?v=20261212b"></script>
+</body>
+</html>

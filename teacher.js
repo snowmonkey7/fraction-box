@@ -78,7 +78,7 @@ function exitTeacherView() {
 }
 
 function switchTeacherTab(name) {
-  ["fraction", "campus", "gaudi", "food", "power", "grow", "pvp", "sec"].forEach(t => {
+  ["fraction", "campus", "gaudi", "food", "power", "grow", "det", "pvp", "sec"].forEach(t => {
     document.getElementById("tchPane_" + t).classList.toggle("hidden", t !== name);
     document.getElementById("tchTabBtn_" + t).className = t === name
       ? "px-4 py-2 rounded-xl font-black text-sm bg-slate-800 text-white shadow"
@@ -115,6 +115,7 @@ async function refreshTeacherData() {
   renderCampusTeacher(list);
   renderPowerTeacher(list);
   renderGrowTeacher(list);
+  renderDetTeacher(list);
   loadSecTeacher();
 
   // 統計數據
@@ -1334,4 +1335,64 @@ async function setStudentLock(id, lock) {
     renderSecTeacher();
     const inp = document.getElementById("secLockId"); if (inp && lock) inp.value = "";
   } catch (e) { reportError(lock ? "暫停帳號" : "解除暫停", e); }
+}
+
+
+/* =========================================================
+   鬧彆扭偵探工作坊：detectiveOpen = 開放到第幾案（0 = 不開放）
+   ========================================================= */
+function detOpenOptions(n) {
+  return Array.from({ length: DET_CASES.length + 1 }, (_, k) => `<option value="${k}" ${k === n ? "selected" : ""}>${k ? `第 ${k} 案` : "不開放"}</option>`).join("");
+}
+function renderDetTeacher(list) {
+  if (!document.getElementById("dtTableBody") || typeof DET_CASES === "undefined") return;
+  const $t = id => document.getElementById(id);
+  if (!$t("dtBulkOpen").options.length) $t("dtBulkOpen").innerHTML = detOpenOptions(DET_CASES.length);
+  let players = 0, ans = 0, cor = 0, solved = 0, perfect = 0;
+  const rows = list.map(s => {
+    const d = s.detective || {}, done = d.done || {}, isTest = isTestAccount(s.id);
+    const open = Math.max(0, Number(s.detectiveOpen) || 0);
+    const a = Number(d.ans) || 0, c = Number(d.cor) || 0;
+    const nDone = DET_CASES.filter(x => done[x.id]).length, nPerf = DET_CASES.filter(x => done[x.id] && done[x.id].perfect).length;
+    const cur = d.cur && DET_CASES.find(x => x.id === d.cur.c);
+    if (!isTest) { if (a || nDone) players += 1; ans += a; cor += c; solved += nDone; perfect += nPerf; }
+    const dots = DET_CASES.map((x, k) => `<span title="案件 ${k + 1}：${escapeHtml(x.title)}" class="inline-flex w-6 h-6 mr-0.5 rounded-full text-[11px] font-black items-center justify-center ${done[x.id] ? (done[x.id].perfect ? "bg-amber-400 text-white" : "bg-emerald-500 text-white") : k < open ? "bg-slate-200 text-slate-500" : "bg-slate-50 text-slate-300 border border-slate-200"}">${k + 1}</span>`).join("");
+    return `<tr class="hover:bg-slate-50 ${open ? "" : "bg-slate-50/60"}">
+      <td class="py-2.5 px-3"><input type="checkbox" class="dtChk w-4 h-4" value="${escapeHtml(s.id)}" /></td>
+      <td class="py-2.5 px-3 font-black">${escapeHtml(s.id)}</td>
+      <td class="py-2.5 px-3 font-bold text-slate-600">${escapeHtml(s.name)}${isTest ? ' <span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">測試</span>' : ""}</td>
+      <td class="py-2.5 px-3"><select onchange="setDetOpen('${escapeHtml(s.id)}', this.value, this)" class="${OPEN_CLS(open > 0)}">${detOpenOptions(open)}</select></td>
+      <td class="py-2.5 px-3 font-bold">${nDone} / ${DET_CASES.length}${nPerf ? ` <span class="text-amber-600">（完美 ${nPerf}）</span>` : ""}</td>
+      <td class="py-2.5 px-3 font-bold">${cur ? `案件 ${DET_CASES.indexOf(cur) + 1}・${["蒐證", "鑑識", "工作坊"][d.cur.step] || ""}` : "—"}</td>
+      <td class="py-2.5 px-3 font-bold">${a ? `${a} 次・${Math.round(c / a * 100)}%` : "—"}</td>
+      <td class="py-2.5 px-3 whitespace-nowrap">${dots}</td>
+    </tr>`;
+  });
+  $t("dtStatPlayers").textContent = `${players} 人`;
+  $t("dtStatAcc").textContent = `${ans ? Math.round(cor / ans * 100) : 0}%`;
+  $t("dtStatSolved").textContent = `${solved} 案`;
+  $t("dtStatPerfect").textContent = `${perfect} 案`;
+  $t("dtCheckAll").checked = false;
+  $t("dtTableBody").innerHTML = rows.join("") || `<tr><td colspan="8" class="py-6 text-center text-slate-400">目前沒有學生。</td></tr>`;
+}
+async function setDetOpen(id, value, el) {
+  const n = Math.max(0, Math.min(DET_CASES.length, Number(value) || 0));
+  try {
+    await saveStudentFields(id, { detectiveOpen: n });
+    const s = cachedAllStudents.find(x => x.id === id);
+    if (s) s.detectiveOpen = n;
+    if (el) el.className = OPEN_CLS(n > 0);
+  } catch (e) { reportError("儲存開放設定", e); refreshTeacherData(); }
+}
+async function applyDetBulk() {
+  const ids = [...document.querySelectorAll(".dtChk:checked")].map(c => c.value);
+  if (!ids.length) { alert("請先勾選同學"); return; }
+  const n = Number(document.getElementById("dtBulkOpen").value) || 0;
+  const msg = document.getElementById("dtBulkMsg");
+  msg.textContent = "儲存中…";
+  try {
+    for (const id of ids) await saveStudentFields(id, { detectiveOpen: n });
+    await refreshTeacherData();
+    document.getElementById("dtBulkMsg").textContent = `已把 ${ids.length} 位設為${n ? `開放到第 ${n} 案` : "不開放"}`;
+  } catch (e) { reportError("儲存開放設定", e); msg.textContent = ""; }
 }
