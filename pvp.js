@@ -842,7 +842,8 @@ function render() {
 }
 function nameTag(side, me) {
   const p = R[side] || { name: "?" };
-  return `<span class="font-black">${escapeHtml(p.name)}</span>${me ? ` <span class="k-chip k-chip--yellow">你</span>` : ""}`;
+  setTimeout(fillAvatars, 0);
+  return `<span class="inline-flex items-center gap-1.5">${avatarHtml(p.id, p.name, "k-ava--sm")}<span class="font-black">${escapeHtml(p.name)}</span></span>${me ? ` <span class="k-chip k-chip--yellow">你</span>` : ""}`;
 }
 
 function renderPick() {
@@ -1010,12 +1011,13 @@ function renderEnd() {
     <p class="k-display text-3xl mt-2">${title}</p>
     ${w ? `<p class="font-bold text-[#5B6B78] mt-1">${whyText(w)}</p>` : ""}
     ${w ? `<div class="flex justify-center gap-6 mt-4 font-black">
-      <div>${escapeHtml(R[ME].name)}<div class="k-display text-3xl">${R.score[ME]}</div><div class="text-xs text-[#5B6B78]">答對搶到</div></div>
+      <div>${avatarHtml(R[ME].id, R[ME].name)}<div>${escapeHtml(R[ME].name)}</div><div class="k-display text-3xl">${R.score[ME]}</div><div class="text-xs text-[#5B6B78]">答對搶到</div></div>
       <div class="k-display text-2xl self-center">VS</div>
-      <div>${escapeHtml(R[OP].name)}<div class="k-display text-3xl">${R.score[OP]}</div><div class="text-xs text-[#5B6B78]">答對搶到</div></div></div>` : ""}
+      <div>${avatarHtml(R[OP].id, R[OP].name)}<div>${escapeHtml(R[OP].name)}</div><div class="k-display text-3xl">${R.score[OP]}</div><div class="text-xs text-[#5B6B78]">答對搶到</div></div></div>` : ""}
     <p class="font-bold mt-4">${coinTxt}</p>
     ${(L.newSkin || []).map(lv => `<div class="mt-4 p-3 rounded-2xl border-[3px] border-[#1E2A33] bg-[#FFF4CC] flex items-center gap-3 text-left">
       <img src="${heroSkinImg(lv)}" class="w-16 h-16 rounded-xl border-2 border-[#1E2A33]" alt=""/>
       <div><div class="k-display text-xl">得到「高第‧${HERO_SKINS[lv - 1].name}」服裝！</div>
       <div class="text-sm font-bold text-[#5B6B78]">${lv === 2 ? "公平競技累積贏 5 場" : "公平競技連贏 5 場"}。到高第的魔法建築點「高第」就能換上（要先有高第喔）。</div></div></div>`).join("")}`;
+  fillAvatars($("endBody"));
 }

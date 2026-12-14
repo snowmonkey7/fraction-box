@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聖誕祝福樹</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="theme.css?v=20261214a" />
+  <style>
+    html { background: #10233F; }
+    body.xm-page { min-height: 100vh; color: var(--ink);
+      background: radial-gradient(ellipse at 50% 0%, #2A4C7D 0%, #16325A 45%, #0E1F3A 100%); background-attachment: fixed; }
+    .xm-stage { position: relative; border: 3px solid var(--ink); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink);
+      background: radial-gradient(ellipse at 50% 30%, #23477A 0%, #142C52 70%); overflow: hidden; }
+    .xm-stage::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 78% 12%, #fff 50%, transparent 51%),
+        radial-gradient(1.2px 1.2px at 40% 8%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 90% 30%, #fff 50%, transparent 51%),
+        radial-gradient(1.4px 1.4px at 22% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 65% 25%, #fff 50%, transparent 51%); opacity: .7; }
+    #treeCanvas { display: block; margin: 0 auto; touch-action: none; cursor: grab; }
+    #treeCanvas:active { cursor: grabbing; }
+    .xm-title { font-family: var(--display); color: #FFF6D6; text-shadow: 3px 3px 0 #0B1830; }
+    .xm-card { border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; background: #FFFCF3; box-shadow: 5px 5px 0 var(--ink); }
+    .xm-card-top { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1rem; background: var(--cb);
+      border-bottom: 3px solid var(--ink); font-family: var(--display); font-size: 1.25rem; color: var(--ci); }
+    .xm-card-body { padding: 1.3rem 1.2rem .6rem; font-size: 1.2rem; font-weight: 700; line-height: 1.85; white-space: normal; word-break: break-word;
+      background-image: repeating-linear-gradient(transparent 0 2.2rem, rgba(30,42,51,.08) 2.2rem 2.27rem); }
+    .xm-card-from { text-align: right; padding: 0 1.2rem 1rem; font-family: var(--display); font-size: 1.1rem; color: #5B6B78; }
+    .xm-col { width: 2.4rem; height: 2.4rem; border-radius: 999px; border: 3px solid var(--ink); }
+    .xm-col.is-on { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+  </style>
+</head>
+<body class="xm-page select-none">
+<header class="k-board sticky top-0 z-30">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h1 class="k-board-title text-2xl md:text-3xl truncate">🎄 聖誕祝福樹</h1>
+      <p class="k-board-sub text-xs font-medium mt-0.5">轉一轉聖誕樹，打開大家的祝福</p>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <span id="syncBadge" class="k-chip bg-slate-100 text-slate-600">連線檢查中...</span>
+      <button id="btnBack" onclick="location.href='index.html'" class="k-btn k-btn--sm bg-white">遊戲目錄</button>
+      <button id="btnLogout" onclick="clearSessionStudent(); location.href='index.html'" class="k-btn k-btn--tomato k-btn--sm">登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-3 sm:px-4 py-5 sm:py-7">
+  <div id="viewLoading" class="k-modal p-8 text-center font-bold">讀取中…</div>
+
+  <section id="viewTree" class="hidden">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div>
+        <span id="stuTag" class="hidden k-nametag text-lg"><span id="trStuId" class="k-nt-id"></span><span id="trStuName" class="k-nt-name"></span></span>
+        <p class="xm-title text-3xl mt-3">Merry Christmas!</p>
+      </div>
+      <p id="treeCount" class="font-bold text-[#DCE8F7]"></p>
+    </div>
+    <div class="xm-stage">
+      <div id="treeWrap" class="relative px-2 pt-3 pb-2">
+        <canvas id="treeCanvas" aria-label="可以轉動的 3D 聖誕樹，樹上掛著祝福卡片"></canvas>
+      </div>
+      <div id="moveBar" class="hidden absolute left-1/2 -translate-x-1/2 top-3 k-modal px-4 py-2 font-bold text-sm flex items-center gap-3" style="background:#FFF6D6">
+        📍 點樹上的新位置，卡片會移過去
+        <button type="button" onclick="cancelMove()" class="k-btn k-btn--sm bg-white">取消</button>
+      </div>
+      <div id="treeToast" class="hidden absolute left-1/2 -translate-x-1/2 bottom-4 k-modal px-4 py-2 font-bold text-sm" style="background:#FFF6D6"></div>
+    </div>
+    <p id="stuHint" class="text-center font-bold text-[#DCE8F7] mt-4">👆 左右拖曳可以轉動聖誕樹・點 <span class="text-[#FFD23F]">♥ 卡片</span> 看看大家的祝福（閃閃發亮的是還沒看過的）</p>
+    <p id="editHint" class="hidden text-center font-bold text-[#DCE8F7] mt-4">✏️ 編輯模式：<b class="text-[#FFD23F]">在樹上點一下</b>就能掛新卡片；點已經掛好的卡片可以修改、移動或刪除。左右拖曳可以轉動樹。</p>
+  </section>
+</main>
+
+<div id="modalTree" class="hidden fixed inset-0 z-50 k-overlay flex items-center justify-center p-4" onclick="if(event.target===this) closeTreeModal()">
+  <div class="k-modal max-w-md w-full max-h-[92vh] overflow-y-auto p-5 md:p-6" id="modalTreeBody"></div>
+</div>
+
+<script src="config.js?v=20261129a"></script>
+<script src="common.js?v=20261214b"></script>
+<script src="tree.js?v=20261214b"></script>
+</body>
+</html>

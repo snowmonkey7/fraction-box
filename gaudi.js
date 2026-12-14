@@ -813,7 +813,7 @@ async function renderRank() {
   const li = (r, i, val) => `
     <li class="flex items-center gap-3 px-3 py-2 rounded-xl border-2 ${r.id === stu.id ? "border-[#1E2A33] bg-[#FFF4CC]" : "border-[#DCE7F2] bg-white"}">
       <span class="k-display w-7 text-center text-lg">${i + 1}</span>
-      <span class="flex-1 font-bold">${escapeHtml(r.name)}</span>
+      ${avatarHtml(r.id, r.name, "k-ava--sm")}<span class="flex-1 font-bold">${escapeHtml(r.name)}</span>
       <span class="k-display">${val}</span>
     </li>`;
   const byCount = rows.filter(r => r.c > 0).sort((x, y) => y.c - x.c || y.acc - x.acc).slice(0, 10);

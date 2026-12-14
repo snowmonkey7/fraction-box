@@ -78,7 +78,7 @@ function exitTeacherView() {
 }
 
 function switchTeacherTab(name) {
-  ["fraction", "campus", "gaudi", "food", "power", "grow", "det", "pvp", "quest", "sec"].forEach(t => {
+  ["fraction", "campus", "gaudi", "food", "power", "grow", "det", "pvp", "quest", "ava", "xmas", "sec"].forEach(t => {
     document.getElementById("tchPane_" + t).classList.toggle("hidden", t !== name);
     document.getElementById("tchTabBtn_" + t).className = t === name
       ? "px-4 py-2 rounded-xl font-black text-sm bg-slate-800 text-white shadow"
@@ -117,6 +117,8 @@ async function refreshTeacherData() {
   renderGrowTeacher(list);
   renderDetTeacher(list);
   renderQuestTeacher(list);
+  renderAvaTeacher(list);
+  renderXmasTeacher();
   loadSecTeacher();
 
   // 統計數據
@@ -1434,4 +1436,58 @@ function renderQuestTeacher(list) {
   $t("qtStatPlayers").textContent = `${players} 人`;
   $t("qtStatTickets").textContent = `${tickets} 張`;
   $t("qtStatFull").textContent = `${full} 人`;
+}
+
+/* ---------------- 學生頭像（只有老師能改） ---------------- */
+let AVA_LIST = [];
+function renderAvaTeacher(list) {
+  const grid = document.getElementById("avaGrid");
+  if (!grid) return;
+  AVA_LIST = list;
+  grid.innerHTML = list.map(s => `
+    <div class="rounded-2xl border border-slate-200 p-3 text-center bg-white">
+      <div class="mx-auto w-24 h-24 rounded-full overflow-hidden border-2 border-slate-300 bg-slate-50 flex items-center justify-center">
+        ${s.avatar ? `<img src="${s.avatar}" alt="" class="w-full h-full object-cover"/>` : `<span class="text-3xl text-slate-300">🙂</span>`}</div>
+      <p class="font-black text-sm mt-2">${escapeHtml(s.id)}</p>
+      <p class="font-bold text-xs text-slate-500 truncate">${escapeHtml(s.name)}${isTestAccount(s.id) ? "（測試）" : ""}</p>
+      <label class="mt-2 inline-block cursor-pointer bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-3 py-1.5 rounded-lg">
+        ${s.avatar ? "更換" : "上傳"}<input type="file" accept="image/*" class="hidden" onchange="uploadAvatar('${escapeHtml(s.id)}', this)"/></label>
+      ${s.avatar ? `<button onclick="removeAvatar('${escapeHtml(s.id)}')" class="mt-2 ml-1 bg-white border border-slate-300 hover:bg-rose-50 text-rose-600 font-bold text-xs px-3 py-1.5 rounded-lg">移除</button>` : ""}
+    </div>`).join("");
+}
+async function uploadAvatar(id, input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const msg = document.getElementById("avaMsg");
+  const fitEl = document.querySelector('input[name="avaFit"]:checked');
+  try {
+    msg.className = "text-sm font-bold text-slate-500 mt-3 min-h-[1.25rem]"; msg.textContent = "處理圖片中…";
+    const data = await makeAvatarData(f, fitEl ? fitEl.value : "cover");
+    await saveStudentFields(id, { avatar: data });
+    const s = AVA_LIST.find(x => x.id === id); if (s) s.avatar = data;
+    renderAvaTeacher(AVA_LIST);
+    msg.className = "text-sm font-bold text-emerald-600 mt-3 min-h-[1.25rem]"; msg.textContent = `已更新 ${id} 的頭像（${Math.round(data.length / 1024)} KB）`;
+  } catch (e) {
+    msg.className = "text-sm font-bold text-rose-600 mt-3 min-h-[1.25rem]"; msg.textContent = "上傳失敗：" + (e && e.message || e);
+  }
+  input.value = "";
+}
+async function removeAvatar(id) {
+  if (!confirm(`確定要移除 ${id} 的頭像嗎？`)) return;
+  try {
+    await saveStudentFields(id, { avatar: "" });
+    const s = AVA_LIST.find(x => x.id === id); if (s) s.avatar = "";
+    renderAvaTeacher(AVA_LIST);
+    document.getElementById("avaMsg").textContent = `已移除 ${id} 的頭像`;
+  } catch (e) { alert("移除失敗：" + (e && e.message || e)); }
+}
+
+/* ---------------- 聖誕祝福樹：顯示目前掛了幾張卡片 ---------------- */
+async function renderXmasTeacher() {
+  const el = document.getElementById("xmasCount");
+  if (!el || typeof xmasLoad !== "function") return;
+  let tid = "";
+  try { tid = sessionStorage.getItem("kz_teacher_id") || ""; } catch (e) {}
+  try { const d = await xmasLoad(tid); el.textContent = `目前樹上有 ${Object.keys(d.cards || {}).length} 張卡片。`; }
+  catch (e) { el.textContent = ""; }
 }

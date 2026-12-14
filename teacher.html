@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="theme.css?v=20261212a" />
+  <link rel="stylesheet" href="theme.css?v=20261214a" />
   <style>
     /* 直式分數排版 */
     .frac-expr {
@@ -120,6 +120,8 @@
       <button id="tchTabBtn_grow" onclick="switchTeacherTab('grow')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🥚 夥伴的成長</button>
       <button id="tchTabBtn_det" onclick="switchTeacherTab('det')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🕵️ 偵探工作坊</button>
       <button id="tchTabBtn_pvp" onclick="switchTeacherTab('pvp')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">⚔️ PvP 競技場</button>
+      <button id="tchTabBtn_ava" onclick="switchTeacherTab('ava')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🖼️ 頭像</button>
+      <button id="tchTabBtn_xmas" onclick="switchTeacherTab('xmas')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🎄 聖誕樹</button>
       <button id="tchTabBtn_quest" onclick="switchTeacherTab('quest')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">📋 每週任務</button>
       <button id="tchTabBtn_sec" onclick="switchTeacherTab('sec')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🔒 帳號安全 <span id="secBadge" class="hidden ml-1 bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full">0</span></button>
     </div>
@@ -225,6 +227,30 @@
             <tbody id="secDevBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div id="tchPane_ava" class="hidden space-y-6">
+      <div class="bg-white rounded-3xl p-6 shadow border border-slate-200">
+        <h3 class="text-lg font-black text-slate-800">學生頭像</h3>
+        <p class="text-xs text-slate-500 mt-1">只有老師能上傳或更換。圖片會自動縮成正方形小圖（約 192×192）再存起來，不會拖慢遊戲。學生會在首頁和每個遊戲的名牌旁看到自己的頭像（點一下可以看大圖），排行榜和 PvP 對戰也會顯示。</p>
+        <div class="flex flex-wrap items-center gap-3 mt-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <span class="text-sm font-bold text-slate-700">圖片不是正方形時：</span>
+          <label class="text-sm font-bold flex items-center gap-1.5"><input type="radio" name="avaFit" value="cover" checked class="w-4 h-4"/>裁切填滿</label>
+          <label class="text-sm font-bold flex items-center gap-1.5"><input type="radio" name="avaFit" value="contain" class="w-4 h-4"/>完整放進（四周補白）</label>
+        </div>
+        <div id="avaMsg" class="text-sm font-bold text-emerald-600 mt-3 min-h-[1.25rem]"></div>
+        <div id="avaGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 mt-2"></div>
+      </div>
+    </div>
+
+    <div id="tchPane_xmas" class="hidden space-y-6">
+      <div class="bg-white rounded-3xl p-6 shadow border border-slate-200">
+        <h3 class="text-lg font-black text-slate-800">🎄 聖誕祝福樹</h3>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">學生在首頁最上面點「聖誕祝福樹」，會看到一棵可以轉動的 3D 聖誕樹，點樹上的卡片就能看祝福。活動到 1/3 為止，之後首頁的入口會自動收起來。</p>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">按下面的按鈕進入編輯模式：<b>在樹上點一下就能掛一張新卡片</b>，輸入祝福、署名、選卡片顏色；點已經掛好的卡片可以修改、移動或刪除。只有老師能掛卡片。</p>
+        <p id="xmasCount" class="text-sm font-bold text-slate-700 mt-3"></p>
+        <a href="tree.html?edit=1" class="inline-block mt-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black px-6 py-3 rounded-2xl">🎄 編輯聖誕樹的卡片</a>
       </div>
     </div>
 
@@ -687,7 +713,7 @@
 </div>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261214a"></script>
+<script src="common.js?v=20261214b"></script>
 <script src="fraction-data.js?v=20261129a"></script>
 <script src="campus-data.js?v=20261129b"></script>
 <script src="power-data.js?v=20261129a"></script>
@@ -697,6 +723,6 @@
 <script src="food-data.js?v=20261129a"></script>
 <script src="food-q.js?v=20261129a"></script>
 <script src="food-art.js?v=20261129a"></script>
-<script src="teacher.js?v=20261214a"></script>
+<script src="teacher.js?v=20261214b"></script>
 </body>
 </html>

@@ -88,6 +88,7 @@ function normalizeStudent(raw, id) {
   if (!Array.isArray(s.recentLogs)) s.recentLogs = [];
   if (!Array.isArray(s.wrongTimes)) s.wrongTimes = [];
   s.pin = s.pin == null ? "" : String(s.pin).trim();
+  if (s.id && typeof AVA_CACHE !== "undefined") AVA_CACHE[s.id] = s.avatar || "";
   return s;
 }
 
@@ -734,6 +735,129 @@ async function questEnsureWeek(stu) {
   return questEvent(stu, "__init__", 0);
 }
 
+/* ---------- 學生頭像（只有老師能上傳；存在學生資料的 avatar 欄位，是壓縮過的小圖） ---------- */
+const AVA_CACHE = {};      // 座號 → 圖片網址（"" = 確定沒有頭像）
+const AVA_WAIT = {};
+const AVA_COLORS = ["#FFC857", "#9DC8FF", "#FFB4A2", "#7FD3A7", "#C7B8F5", "#FFD9A0"];
+function avaDefault(id, name) {
+  const ch = escapeHtml(String(name || id || "?").trim().slice(0, 1) || "?");
+  const c = AVA_COLORS[(Number(String(id).slice(-2)) || 0) % AVA_COLORS.length];
+  return `<span class="k-ava k-ava--def" style="background:${c}">${ch}</span>`;
+}
+// 回傳頭像的 HTML；還不知道有沒有頭像的，先放預設圖，之後由 fillAvatars() 補上
+function avatarHtml(id, name, extra = "") {
+  id = String(id || "");
+  const a = AVA_CACHE[id];
+  if (a) return `<img class="k-ava ${extra}" src="${a}" alt="" loading="lazy"/>`;
+  if (a === "" || !id) return avaDefault(id, name).replace('class="k-ava', `class="k-ava ${extra}`);
+  return `<span data-ava="${escapeHtml(id)}" data-ava-name="${escapeHtml(name || "")}" data-ava-cls="${escapeHtml(extra)}">${avaDefault(id, name).replace('class="k-ava', `class="k-ava ${extra}`)}</span>`;
+}
+async function avaLoad(id) {
+  if (id in AVA_CACHE) return AVA_CACHE[id];
+  if (!AVA_WAIT[id]) AVA_WAIT[id] = fetchStudent(id).then(s => { AVA_CACHE[id] = (s && s.avatar) || ""; return AVA_CACHE[id]; }).catch(() => (AVA_CACHE[id] = ""));
+  return AVA_WAIT[id];
+}
+async function fillAvatars(root = document) {
+  const els = [...root.querySelectorAll("[data-ava]")];
+  for (const el of els) {
+    const a = await avaLoad(el.dataset.ava);
+    if (a && el.isConnected) el.outerHTML = `<img class="k-ava ${el.dataset.avaCls || ""}" src="${a}" alt="" loading="lazy"/>`;
+    else el.removeAttribute("data-ava");
+  }
+}
+// 每個頁面上方的名牌旁邊：放自己的頭像（點一下可以看大圖）
+function mountAvatar(stu) {
+  if (!stu) return;
+  AVA_CACHE[stu.id] = stu.avatar || "";
+  const tag = document.querySelector(".k-nametag");
+  if (!tag) return;
+  let btn = document.getElementById("myAva");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "myAva";
+    btn.className = "k-ava-btn";
+    btn.title = "我的頭像";
+    tag.parentNode.insertBefore(btn, tag);
+    btn.onclick = () => openAvatarBig(btn.dataset.src);
+  }
+  btn.dataset.src = stu.avatar || "";
+  btn.innerHTML = stu.avatar ? `<img class="k-ava k-ava--me" src="${stu.avatar}" alt="我的頭像"/>` : avaDefault(stu.id, stu.name).replace('class="k-ava', 'class="k-ava k-ava--me');
+}
+function openAvatarBig(src) {
+  if (!src || document.getElementById("avaBig")) return;
+  const w = document.createElement("div");
+  w.id = "avaBig";
+  w.className = "fixed inset-0 z-[80] k-overlay flex items-center justify-center p-4";
+  w.innerHTML = `<div class="k-modal max-w-sm w-full p-6 text-center">
+    <img src="${src}" alt="" style="width:100%;max-width:300px;aspect-ratio:1;object-fit:cover;border-radius:24px;border:3px solid #1E2A33;margin:0 auto;background:#fff"/>
+    <p class="k-display text-2xl mt-4">🎁 老師送你的頭像</p>
+    <button type="button" class="k-btn k-btn--yellow w-full mt-4 py-2.5">好</button></div>`;
+  document.body.appendChild(w);
+  w.querySelector("button").onclick = () => w.remove();
+  w.onclick = e => { if (e.target === w) w.remove(); };
+}
+// 教師端：把老師選的圖片縮成正方形小圖（fit = "cover" 裁切填滿；"contain" 完整放進、四周補白）
+function makeAvatarData(file, fit = "cover", size = 192) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const k = fit === "contain" ? Math.min(size / w, size / h) : Math.max(size / w, size / h);
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
+      URL.revokeObjectURL(url);
+      let q = 0.86, out = c.toDataURL("image/webp", q);
+      if (!/^data:image\/webp/.test(out)) out = c.toDataURL("image/jpeg", q);
+      while (out.length > 60000 && q > 0.4) { q -= 0.12; out = c.toDataURL(/webp/.test(out) ? "image/webp" : "image/jpeg", q); }
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("讀不到這張圖片")); };
+    img.src = url;
+  });
+}
+
+/* ---------- 聖誕祝福樹：卡片存在 _xmas_老師代號 這份文件的 cards 裡（只有老師能掛） ---------- */
+const XMAS_END = QUEST_END;   // 1/3 結束（首頁入口收起來）
+const xmasDocId = tid => "_xmas_" + (tid || "x");
+async function xmasLoad(tid) {
+  let d = null;
+  if (isCloudMode) {
+    const doc = await withTimeout(db.collection(COLLECTION_NAME).doc(xmasDocId(tid)).get());
+    d = doc.exists ? doc.data() : null;
+  } else d = getLocalStore()[xmasDocId(tid)] || null;
+  d = d || {};
+  if (!d.cards || typeof d.cards !== "object") d.cards = {};
+  return d;
+}
+async function xmasSaveCard(tid, cid, card) {
+  const id = xmasDocId(tid);
+  if (isCloudMode) {
+    const ref = db.collection(COLLECTION_NAME).doc(id);
+    try { await withTimeout(ref.update({ ["cards." + cid]: card })); }
+    catch (e) {
+      if (e && (e.code === "not-found" || /No document/i.test(e.message || ""))) await withTimeout(ref.set({ cards: { [cid]: card } }, { merge: true }));
+      else throw e;
+    }
+  } else {
+    const st = getLocalStore();
+    st[id] = st[id] || { cards: {} };
+    st[id].cards = st[id].cards || {};
+    st[id].cards[cid] = card;
+    saveLocalStore(st);
+  }
+}
+async function xmasDeleteCard(tid, cid) {
+  const id = xmasDocId(tid);
+  if (isCloudMode) await withTimeout(db.collection(COLLECTION_NAME).doc(id).update({ ["cards." + cid]: firebase.firestore.FieldValue.delete() }));
+  else { const st = getLocalStore(); if (st[id] && st[id].cards) { delete st[id].cards[cid]; saveLocalStore(st); } }
+}
+
 /* ---------- 登入狀態（同一個分頁內換遊戲不用重新登入） ---------- */
 const SESSION_KEY = "kz_student_id";
 
@@ -777,6 +901,7 @@ async function loadSessionStudentOrRedirect() {
       return null;
     }
     startPlayHoursWatch(stu);
+    setTimeout(() => mountAvatar(stu), 0);
     return stu;
   } catch (e) {
     reportError("讀取學生資料", e);
