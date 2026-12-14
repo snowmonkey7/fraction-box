@@ -404,6 +404,7 @@ async function answer(btn) {
     await writeClass({ c: P.give, d: { k: tk, n: dayN } });
   } catch (e) { reportError("儲存作答", e); }
   BUSY = false;
+  if (ok) questEvent(STU, "power_ok");
   $("mNext").textContent = MISSION.i + 1 >= MISSION.qs.length ? "完成任務" : "下一題";
   $("mNext").classList.remove("hidden");
   renderTop();

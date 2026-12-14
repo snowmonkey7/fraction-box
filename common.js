@@ -327,7 +327,7 @@ async function saveStudentProgress(studentObj, coinDelta = 0) {
 }
 
 // 每個遊戲各自存在學生資料裡的一個欄位（例如高第遊戲存在 gaudi）
-const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow"];
+const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow", "detective", "wq", "avatar"];
 // 只有老師能改的欄位：gaudiOpen = 高第遊戲開放到第幾棟（0 = 不能進入，1～4 = 開放到第幾棟）
 const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "detectiveOpen", "locked", "lockedAt"];
 // dressOpen = 換裝扭蛋開放幾台扭蛋機（0 = 不能玩）
@@ -559,6 +559,11 @@ function startPlayHoursWatch(stu, onClose) {
 /* ---------- 給學生的公告：新公告登入後跳出一次；首頁「📢 公告」可以隨時再看全部 ---------- */
 // 新公告加在最前面，id 不要重複
 const NOTICES = [
+  { id: "n20261214", date: "12/14", title: "🥚 神獸蛋機率調整", html: `
+    <p>因為大家的努力，上禮拜以前的作業都已經繳交了！👏</p>
+    <p class="mt-3">不過今天還是有部分同學沒有交作業，所以這次只能把<b>神獸蛋的機率微調到 <span class="text-[#E0457B]">5%</span></b>（使用機率提升器是 25%）。</p>
+    <p class="mt-3">請大家繼續加油，說不定哪一天機率還會再提升喔！</p>
+    <p class="mt-4 p-3 rounded-xl bg-[#FFF6D6] border-2 border-[#1E2A33]/20">📋 <b>每週任務</b>從 12/15 開始到 1/3！每完成一項任務就能得到 1 張抽獎券，一週最多 7 張，張張有獎。任務在首頁的「📋 本週任務」查看，每週一 00:00 換新任務。</p>` },
   { id: "n20261212", date: "12/12", title: "🎄 下週活動預告", html: `
     <p>聖誕節快到了！同時也要恭喜全班同學，<b>作業大部分都完成了</b>（可能還有零星幾頁，沒關係，慢慢補完就好）👏</p>
     <p class="mt-3">所以<b>下週開始</b>會有<span class="text-[#E0457B]">聖誕節相關的活動任務</span>，完成任務就能獲得隨機獎勵：</p>
@@ -607,6 +612,127 @@ function showNoticeOnce(stu) {
 }
 // 首頁「📢 公告」按鈕：看全部公告
 function showNotices() { openNoticeModal(NOTICES); }
+
+/* ---------- 每週任務（12/15～1/3，每週一 00:00 換新；每完成 1 項得 1 張抽獎券） ---------- */
+const QUEST_START = Date.UTC(2026, 11, 14, 16, 0);   // 2026/12/15 00:00（台灣時間）
+const QUEST_END = Date.UTC(2027, 0, 3, 16, 0);       // 2027/1/4 00:00（台灣時間）＝ 1/3 結束
+// 每個遊戲 1 項任務；有兩個選項的，每位同學每週隨機抽一個
+const QUEST_POOL = [
+  { g: "campus", game: "校園的魔法探險", icon: "🏫", url: "campus.html", opts: [{ k: "campus_catch", n: 3, t: "收服 3 隻夥伴" }, { k: "campus_beat", n: 1, t: "打敗 1 隻守護精靈（重新挑戰也算）" }] },
+  { g: "gaudi", game: "高第的魔法建築", icon: "🏛️", url: "gaudi.html", opts: [{ k: "gaudi_catch", n: 3, t: "收服 3 隻夥伴" }, { k: "gaudi_beat", n: 1, t: "打敗 1 隻守護精靈（重新挑戰也算）" }] },
+  { g: "grow", game: "夥伴的成長", icon: "🥚", url: "grow.html", opts: [{ k: "grow_up", n: 2, t: "夥伴升等成功 2 次" }, { k: "grow_fuse", n: 1, t: "融合 1 次" }] },
+  { g: "frac", game: "充滿分數的盲盒店", icon: "🎁", url: "fraction.html", opts: [{ k: "frac_box", n: 2, t: "打開 2 個盲盒" }, { k: "frac_streak", n: 5, t: "連續答對 5 題（答錯要重來）" }] },
+  { g: "food", game: "對稱的美食街", icon: "🍱", url: "food.html", opts: [{ k: "food_draw", n: 3, t: "成功扭出食材 3 次" }, { k: "food_cook", n: 1, t: "做出 1 道料理（新的、舊的都可以）" }] },
+  { g: "power", game: "小小的力量", icon: "🕯️", url: "power.html", opts: [{ k: "power_ok", n: 5, t: "答對 5 題，幫全班點亮 5 盞燈" }] },
+  { g: "det", game: "鬧彆扭偵探工作坊", icon: "🕵️", url: "detective.html", opts: [{ k: "det_build", n: 1, t: "完成 1 次和好工作坊的場地設計" }] }
+];
+const QUEST_DAY = 86400000, QUEST_TZ = 8 * 3600000;
+const questActive = (t = Date.now()) => t >= QUEST_START && t < QUEST_END;
+// 這一週的代號＝該週星期一的日期（台灣時間），例如 2026-12-14
+function questWeekKey(t = Date.now()) {
+  const tw = t + QUEST_TZ, dow = (new Date(tw).getUTCDay() + 6) % 7;
+  return new Date(tw - dow * QUEST_DAY).toISOString().slice(0, 10);
+}
+const questWeekEnd = w => Date.parse(w + "T00:00:00Z") - QUEST_TZ + 7 * QUEST_DAY;   // 下週一 00:00
+function questWeekLabel(w) {
+  const s = Date.parse(w + "T00:00:00Z"), a = Math.max(s, QUEST_START + QUEST_TZ), b = Math.min(s + 6 * QUEST_DAY, QUEST_END + QUEST_TZ - QUEST_DAY);
+  const f = x => { const d = new Date(x); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); };
+  return f(a) + "～" + f(b);
+}
+const questDoneCount = wq => (wq && wq.d ? Object.keys(wq.d).length : 0);
+// 確保是這一週的任務：換週就重新抽題，上一週的抽獎券數記到 h（歷史）
+function questFresh(wq, t = Date.now()) {
+  const w = questWeekKey(t);
+  if (wq && wq.w === w && wq.pick) return wq;
+  const h = Object.assign({}, (wq && wq.h) || {});
+  if (wq && wq.w) h[wq.w] = questDoneCount(wq);
+  const pick = {};
+  QUEST_POOL.forEach(q => { pick[q.g] = q.opts.length > 1 ? Math.floor(Math.random() * q.opts.length) : 0; });
+  return { w, pick, p: {}, d: {}, h };
+}
+// 這週的 7 項任務（含進度）
+function questList(wq) {
+  wq = wq || {};
+  return QUEST_POOL.map(q => {
+    const o = q.opts[(wq.pick && wq.pick[q.g]) || 0] || q.opts[0];
+    const done = !!(wq.d && wq.d[o.k]);
+    const p = done ? o.n : Math.min(o.n, Number(wq.p && wq.p[o.k]) || 0);
+    return Object.assign({ g: q.g, game: q.game, icon: q.icon, url: q.url }, o, { p, done });
+  });
+}
+// 各週抽獎券數（含這週）
+function questTickets(wq) {
+  const out = Object.assign({}, (wq && wq.h) || {});
+  if (wq && wq.w) out[wq.w] = questDoneCount(wq);
+  return out;
+}
+function questToast(html) {
+  const el = document.createElement("div");
+  el.className = "fixed left-1/2 -translate-x-1/2 bottom-6 z-[90] k-modal px-5 py-3 font-bold text-center";
+  el.style.cssText = "background:#FFF6D6;max-width:92vw;transition:opacity .4s,transform .4s;transform:translate(-50%,20px);opacity:0";
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => { el.style.opacity = "1"; el.style.transform = "translate(-50%,0)"; });
+  setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 500); }, 4200);
+}
+// 遊戲裡發生了某件事：key = 任務代號；mode "add"（加 n）、"set"（設成 n，用在連續答對）
+// 只會寫入 wq 這一格，而且用交易（transaction）讀最新的再寫，不會蓋掉其他頁面的進度
+async function questEvent(stu, key, n = 1, mode = "add") {
+  try {
+    if (!stu || !stu.id || !questActive()) return;
+    const mine = questList(questFresh(stu.wq)).find(x => x.k === key);
+    if (!mine || mine.done) {
+      if (stu.wq && stu.wq.w === questWeekKey()) return;   // 這週沒有這項任務，或已經完成
+    }
+    let finished = null;
+    const apply = cur => {
+      const wq = questFresh(cur);
+      const it = questList(wq).find(x => x.k === key);
+      if (!it || it.done) return { wq, changed: wq !== cur };
+      const before = Number(wq.p[key]) || 0;
+      const val = mode === "set" ? Math.max(0, n) : before + n;
+      wq.p = Object.assign({}, wq.p, { [key]: val });
+      if (val >= it.n) { wq.d = Object.assign({}, wq.d, { [key]: Date.now() }); finished = it; }
+      return { wq, changed: val !== before || !!finished || wq !== cur };
+    };
+    let result;
+    if (isCloudMode) {
+      const ref = db.collection(COLLECTION_NAME).doc(stu.id);
+      result = await withTimeout(db.runTransaction(async tx => {
+        const doc = await tx.get(ref);
+        if (!doc.exists) return null;
+        const r = apply(doc.data().wq);
+        if (r.changed) tx.update(ref, { wq: r.wq });
+        return r;
+      }));
+    } else {
+      const store = getLocalStore();
+      if (!store[stu.id]) return;
+      result = apply(store[stu.id].wq);
+      if (result.changed) { store[stu.id].wq = result.wq; saveLocalStore(store); }
+    }
+    if (result) stu.wq = result.wq;
+    if (finished) {
+      const got = questDoneCount(stu.wq);
+      questToast(`📋 每週任務完成：${escapeHtml(finished.game)}「${escapeHtml(finished.t)}」<br/>得到 1 張抽獎券！（這週共 ${got} 張）`);
+    }
+  } catch (e) { console.warn("每週任務記錄失敗", e); }
+}
+// 盲盒店的「連續答對」：答對 +1、答錯歸零（只在這週有抽到這項、而且還沒完成時才記）
+function questStreak(stu, ok) {
+  if (!stu || !questActive()) return;
+  const it = questList(questFresh(stu.wq)).find(x => x.k === "frac_streak");
+  if (!it || it.done) return;
+  const cur = Number(stu.wq && stu.wq.w === questWeekKey() && stu.wq.p && stu.wq.p.frac_streak) || 0;
+  if (!ok && cur === 0) return;
+  return questEvent(stu, "frac_streak", ok ? cur + 1 : 0, "set");
+}
+// 首頁：開啟時先把這週的任務抽好、存起來（換週也會在這裡重抽）
+async function questEnsureWeek(stu) {
+  if (!stu || !questActive()) return;
+  if (stu.wq && stu.wq.w === questWeekKey() && stu.wq.pick) return;
+  return questEvent(stu, "__init__", 0);
+}
 
 /* ---------- 登入狀態（同一個分頁內換遊戲不用重新登入） ---------- */
 const SESSION_KEY = "kz_student_id";

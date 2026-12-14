@@ -340,6 +340,7 @@ async function doDraw() {
   busy = false;
   closeModal("modalQuiz");
   if (!saved) return;
+  questEvent(STU, "food_draw");
   renderAll();
   playDraw(ing, n, isNew);
 }
@@ -649,6 +650,7 @@ async function serveDish() {
   const saved = await save();
   busy = false;
   if (!saved) return;
+  questEvent(STU, "food_cook");
   P.done = true; P.wrong = wrong; P.res[id] = ok;
   renderPantry(); renderBook(); renderShop();
   const more = P.batch && P.idx < P.ids.length - 1;

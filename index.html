@@ -75,6 +75,14 @@
       </div>
     </div>
 
+    <!-- 每週任務 -->
+    <button type="button" id="questBar" onclick="openQuest()" class="hidden w-full k-modal mb-7 px-5 py-4 text-left flex flex-wrap items-center gap-x-5 gap-y-2" style="background:#FFF6D6">
+      <span class="k-display text-2xl">📋 本週任務</span>
+      <span id="questBarDots" class="flex gap-1.5"></span>
+      <span id="questBarText" class="font-bold text-[#5B6B78] flex-1 min-w-[12rem]"></span>
+      <span class="k-btn k-btn--sm k-btn--yellow">查看任務</span>
+    </button>
+
     <!-- 第一層：兩個大區塊 -->
     <div id="menuHub" class="grid md:grid-cols-2 gap-8 md:gap-10">
       <button type="button" onclick="openMenuGroup('partner')" class="k-game k-game--tilt-l k-slap text-left">
@@ -229,7 +237,7 @@
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261212b"></script>
+<script src="common.js?v=20261214a"></script>
 <script src="special-gift.js?v=20261201a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -282,11 +290,74 @@ function openMenuGroup(g) {
   window.scrollTo({ top: 0 });
 }
 
+/* ---------- 每週任務 ---------- */
+let QUEST_STU = null;
+function renderQuestBar(stu) {
+  QUEST_STU = stu;
+  const bar = document.getElementById("questBar");
+  const now = Date.now();
+  if (now >= QUEST_END) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  if (now < QUEST_START) {
+    document.getElementById("questBarDots").innerHTML = "";
+    document.getElementById("questBarText").textContent = "12/15（二）開始！每完成 1 項任務得到 1 張抽獎券，一週最多 7 張。";
+    return;
+  }
+  const list = questList(questFresh(stu.wq));
+  const n = list.filter(x => x.done).length;
+  document.getElementById("questBarDots").innerHTML = list.map(x => `<span title="${escapeHtml(x.game)}" style="width:1.4rem;height:1.4rem;border-radius:999px;border:2.5px solid #1E2A33;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;background:${x.done ? "#FFC857" : "#fff"}">${x.done ? "🎟" : ""}</span>`).join("");
+  document.getElementById("questBarText").textContent = `這週已經得到 ${n} 張抽獎券（共 ${list.length} 項任務）・${questWeekLabel(questWeekKey())}`;
+}
+function openQuest() {
+  const stu = QUEST_STU;
+  if (!stu || document.getElementById("questModal")) return;
+  const now = Date.now();
+  const wrap = document.createElement("div");
+  wrap.id = "questModal";
+  wrap.className = "fixed inset-0 z-[70] k-overlay flex items-center justify-center p-4";
+  let body;
+  if (now < QUEST_START) {
+    body = `<p class="font-bold leading-relaxed">每週任務從 <b>12/15（二）00:00</b> 開始，到 <b>1/3</b> 結束。</p>
+      <p class="font-bold leading-relaxed mt-2">每個遊戲有 1 項任務，完成 1 項就得到 1 張抽獎券（一週最多 7 張，張張有獎）。每週一 00:00 換新任務。</p>`;
+  } else {
+    const wq = questFresh(stu.wq);
+    const list = questList(wq);
+    const left = questWeekEnd(questWeekKey()) - now;
+    const dd = Math.floor(left / 86400000), hh = Math.floor(left % 86400000 / 3600000);
+    const hist = questTickets(stu.wq);
+    const weeks = Object.keys(hist).filter(w => w !== questWeekKey()).sort();
+    body = `<p class="font-bold text-[#5B6B78]">${questWeekLabel(questWeekKey())}・還有 ${dd > 0 ? dd + " 天 " : ""}${hh} 小時換新任務</p>
+      <div class="mt-3 space-y-2.5">${list.map(x => `
+        <a ${x.done ? "" : `href="${x.url}"`} class="block rounded-2xl border-[3px] border-[#1E2A33] px-4 py-3 ${x.done ? "bg-[#FFF0C2]" : "bg-white hover:bg-[#F3F8FC]"}">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${x.icon}</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-bold text-[#5B6B78]">${escapeHtml(x.game)}</p>
+              <p class="font-bold">${escapeHtml(x.t)}</p>
+              <div class="mt-1.5 h-2.5 rounded-full bg-[#E3EAF0] overflow-hidden"><div style="width:${Math.round(x.p / x.n * 100)}%;height:100%;background:${x.done ? "#F2A93B" : "#4A90E2"}"></div></div>
+            </div>
+            <span class="font-bold whitespace-nowrap ${x.done ? "text-[#B45309]" : ""}">${x.done ? "🎟 完成" : `${x.p} / ${x.n}`}</span>
+          </div>
+        </a>`).join("")}</div>
+      <p class="mt-4 font-bold">這週的抽獎券：<b class="text-[#E0457B] text-xl">${questDoneCount(wq)}</b> 張</p>
+      ${weeks.length ? `<p class="mt-1 text-sm font-bold text-[#5B6B78]">之前：${weeks.map(w => `${questWeekLabel(w)} ${hist[w]} 張`).join("、")}</p>` : ""}
+      <p class="mt-2 text-sm font-bold text-[#5B6B78]">完成的任務要等下週一才會換新。每週老師會抽一次獎，張張有獎！</p>`;
+  }
+  wrap.innerHTML = `<div class="k-modal max-w-lg w-full p-6 max-h-[88vh] overflow-y-auto">
+    <p class="k-display text-3xl">📋 本週任務</p>
+    <div class="mt-3">${body}</div>
+    <button type="button" id="questOk" class="k-btn k-btn--yellow w-full mt-5 text-lg py-3">關閉</button></div>`;
+  document.body.appendChild(wrap);
+  document.getElementById("questOk").onclick = () => wrap.remove();
+}
+
 function showMenu(stu) {
   let g = "";
   try { g = sessionStorage.getItem("kz_menu_group") || ""; } catch (e) {}
   openMenuGroup(g);
   showNoticeOnce(stu);
+  renderQuestBar(stu);
+  questEnsureWeek(stu).then(() => renderQuestBar(stu));
   startPlayHoursWatch(stu);
   const gi = document.getElementById("gaudiIcon");
   if (gi && typeof BUILDING_ART !== "undefined") gi.innerHTML = BUILDING_ART.sagrada;

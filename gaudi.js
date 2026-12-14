@@ -1491,6 +1491,7 @@ async function catchWith(kind) {
     G.everCaught[mon.id] = true;
     if (G.team.filter(canFight).length < 2 && !G.team.includes(mon.id)) G.team = G.team.filter(canFight).concat(mon.id);
     await closeBattle();
+    questEvent(stu, MODE + "_catch");
     showResult({
       img: monsterImg(mon.id),
       title: `收服了 ${mon.name}！`,
@@ -1528,6 +1529,7 @@ async function winGuardian() {
   if (g.final && first) G.cleared = true;
   endBattleView();
   await save(bonus);
+  questEvent(stu, MODE + "_beat");
   renderAll();
   const b = BLD(g.b);
   const bIdx = bldIndex(g.b);

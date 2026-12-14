@@ -78,7 +78,7 @@ function exitTeacherView() {
 }
 
 function switchTeacherTab(name) {
-  ["fraction", "campus", "gaudi", "food", "power", "grow", "det", "pvp", "sec"].forEach(t => {
+  ["fraction", "campus", "gaudi", "food", "power", "grow", "det", "pvp", "quest", "sec"].forEach(t => {
     document.getElementById("tchPane_" + t).classList.toggle("hidden", t !== name);
     document.getElementById("tchTabBtn_" + t).className = t === name
       ? "px-4 py-2 rounded-xl font-black text-sm bg-slate-800 text-white shadow"
@@ -116,6 +116,7 @@ async function refreshTeacherData() {
   renderPowerTeacher(list);
   renderGrowTeacher(list);
   renderDetTeacher(list);
+  renderQuestTeacher(list);
   loadSecTeacher();
 
   // 統計數據
@@ -1395,4 +1396,42 @@ async function applyDetBulk() {
     await refreshTeacherData();
     document.getElementById("dtBulkMsg").textContent = `已把 ${ids.length} 位設為${n ? `開放到第 ${n} 案` : "不開放"}`;
   } catch (e) { reportError("儲存開放設定", e); msg.textContent = ""; }
+}
+
+/* ---------------- 每週任務：每位同學各週的抽獎券 ---------------- */
+function questAllWeeks() {
+  const out = [];
+  for (let t = QUEST_START; t < QUEST_END; t += 7 * 86400000) { const w = questWeekKey(t); if (!out.includes(w)) out.push(w); }
+  const last = questWeekKey(QUEST_END - 1);
+  if (!out.includes(last)) out.push(last);
+  return out;
+}
+function renderQuestTeacher(list) {
+  const $t = id => document.getElementById(id);
+  if (!$t("qtTableBody")) return;
+  const weeks = questAllWeeks(), now = Date.now();
+  const cw = questActive(now) ? questWeekKey(now) : (now < QUEST_START ? weeks[0] : weeks[weeks.length - 1]);
+  $t("qtStatWeek").textContent = now < QUEST_START ? "12/15 開始" : questWeekLabel(cw) + (now >= QUEST_END ? "（已結束）" : "");
+  $t("qtHead").innerHTML = `<tr class="bg-slate-100 text-slate-700"><th class="py-2.5 px-3">座號</th><th class="py-2.5 px-3">姓名</th>
+    <th class="py-2.5 px-3">本週任務（${questWeekLabel(cw)}）</th>
+    ${weeks.map(w => `<th class="py-2.5 px-3 text-center whitespace-nowrap ${w === cw ? "text-amber-700" : ""}">${questWeekLabel(w)}</th>`).join("")}</tr>`;
+  let players = 0, tickets = 0, full = 0;
+  $t("qtTableBody").innerHTML = list.map(s => {
+    const isTest = isTestAccount(s.id);
+    const hist = questTickets(s.wq);
+    const cur = s.wq && s.wq.w === cw ? s.wq : null;
+    const nCur = cur ? questDoneCount(cur) : 0;
+    if (!isTest) { if (nCur) players += 1; tickets += nCur; if (nCur >= QUEST_POOL.length) full += 1; }
+    const tasks = cur ? questList(cur).map(x => `<span title="${escapeHtml(x.game)}：${escapeHtml(x.t)}（${x.p}/${x.n}）" class="inline-flex w-7 h-7 mr-0.5 rounded-full text-sm items-center justify-center ${x.done ? "bg-amber-400" : "bg-slate-100"}">${x.icon}</span>`).join("")
+      : `<span class="text-slate-400 font-bold">這週還沒打開遊戲</span>`;
+    return `<tr class="hover:bg-slate-50">
+      <td class="py-2.5 px-3 font-black">${escapeHtml(s.id)}</td>
+      <td class="py-2.5 px-3 font-bold text-slate-600 whitespace-nowrap">${escapeHtml(s.name)}${isTest ? ' <span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">測試</span>' : ""}</td>
+      <td class="py-2.5 px-3 whitespace-nowrap">${tasks}</td>
+      ${weeks.map(w => { const n = Number(hist[w]) || 0; return `<td class="py-2.5 px-3 text-center font-black ${n ? (w === cw ? "text-amber-600" : "text-slate-700") : "text-slate-300"}">${n} 張</td>`; }).join("")}
+    </tr>`;
+  }).join("");
+  $t("qtStatPlayers").textContent = `${players} 人`;
+  $t("qtStatTickets").textContent = `${tickets} 張`;
+  $t("qtStatFull").textContent = `${full} 人`;
 }

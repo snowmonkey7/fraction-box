@@ -2,7 +2,7 @@
    夥伴的成長｜遊戲主程式
    - 升等：讀一篇文章（題組），連續答對 2／3／5 題 → 夥伴 +1（最多 +3，每級攻擊 +5%）
    - 融合：兩隻 +3 的野生怪獸（高第、校園）→ 一顆蛋
-           65% 屬性組合的專屬夥伴、32% 隨機夥伴、3% 神獸（機率提升器 → 23%）
+           65% 屬性組合的專屬夥伴、30% 隨機夥伴、5% 神獸（機率提升器 → 25%）
    - 孵蛋：普通蛋 20 分鐘、神獸蛋 3 小時；加速器 20 金幣縮短 10 分鐘
    資料：夥伴、等級存在 stu.gaudi（caught、everCaught、lv）；蛋和作答紀錄存在 stu.grow
    ========================================================= */
@@ -247,6 +247,7 @@ async function answerQ(btn) {
         GR.ups += 1;
         GR.active = null;
         await save(["gaudi", "grow"]);
+        questEvent(STU, "grow_up");
         feedback(true, `全部答對了！`);
         $("chNext").textContent = "看看升等的夥伴";
         $("chNext").onclick = () => finishChallenge(id, to);
@@ -367,7 +368,7 @@ function askFuse() {
       <span class="gr-plus">＋</span>
       <div class="text-center"><div class="w-24 mx-auto">${monThumb(b)}</div><div class="font-bold text-sm mt-1">${MON(b).name}</div></div>
     </div>
-    <div class="gr-note mt-4">這兩隻夥伴會各少 1 隻，而且這兩種夥伴的等級會回到 +0。${boost ? `<br/>使用機率提升器：花 <b>${GROW_BOOST_PRICE}</b> 金幣，神獸蛋機率 23%。` : ""}</div>
+    <div class="gr-note mt-4">這兩隻夥伴會各少 1 隻，而且這兩種夥伴的等級會回到 +0。${boost ? `<br/>使用機率提升器：花 <b>${GROW_BOOST_PRICE}</b> 金幣，神獸蛋機率 ${Math.round(GROW_BOOST_BEAST * 100)}%。` : ""}</div>
     <div class="grid grid-cols-2 gap-2 mt-5">
       <button onclick="closeGr()" class="k-btn bg-white py-2.5">再想想</button>
       <button onclick="doFuse()" class="k-btn k-btn--yellow py-2.5">融合！</button>
@@ -409,6 +410,7 @@ async function doFuse() {
     return;
   }
   BUSY = false;
+  questEvent(STU, "grow_fuse");
   fusePick = [null, null];
   $("boostChk").checked = false;
   renderAll();
@@ -605,7 +607,7 @@ const HELP_PAGES = () => {
       <p class="mt-3 font-black">道具</p>
       <ul class="list-disc pl-6 space-y-1">
         <li><b>加速器</b>：${GROW_SPEED.price} 金幣，孵化時間縮短 ${GROW_SPEED.min} 分鐘，可以用很多次。</li>
-        <li><b>機率提升器</b>：${GROW_BOOST_PRICE} 金幣，融合時勾選，神獸蛋的機率從 3% 變成 23%。每次融合只能用 1 個。</li>
+        <li><b>機率提升器</b>：${GROW_BOOST_PRICE} 金幣，融合時勾選，神獸蛋的機率從 ${Math.round(GROW_RATE.beast * 100)}% 變成 ${Math.round(GROW_BOOST_BEAST * 100)}%。每次融合只能用 1 個。</li>
       </ul>` },
     { t: "④ 新夥伴有多強？", h: `
       <table class="gr-odds w-full text-sm font-bold"><tr><th>種類</th><th>攻擊</th><th>愛心</th><th>倒下時</th></tr>

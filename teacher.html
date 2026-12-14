@@ -120,6 +120,7 @@
       <button id="tchTabBtn_grow" onclick="switchTeacherTab('grow')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🥚 夥伴的成長</button>
       <button id="tchTabBtn_det" onclick="switchTeacherTab('det')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🕵️ 偵探工作坊</button>
       <button id="tchTabBtn_pvp" onclick="switchTeacherTab('pvp')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">⚔️ PvP 競技場</button>
+      <button id="tchTabBtn_quest" onclick="switchTeacherTab('quest')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">📋 每週任務</button>
       <button id="tchTabBtn_sec" onclick="switchTeacherTab('sec')" class="px-4 py-2 rounded-xl font-black text-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">🔒 帳號安全 <span id="secBadge" class="hidden ml-1 bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full">0</span></button>
     </div>
     <div id="secAlertBanner" class="hidden mt-3 p-3 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-700 font-bold flex flex-wrap items-center justify-between gap-2">
@@ -222,6 +223,25 @@
           <table class="w-full text-sm text-left border-collapse">
             <thead><tr class="bg-slate-100 text-slate-700"><th class="py-2 px-3">裝置</th><th class="py-2 px-3">登入過的帳號（日期）</th></tr></thead>
             <tbody id="secDevBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tchPane_quest" class="hidden space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl shadow border border-slate-200"><div class="text-xs font-bold text-slate-500">本週</div><div id="qtStatWeek" class="text-xl font-black text-slate-800 mt-1">—</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow border border-slate-200"><div class="text-xs font-bold text-slate-500">本週有完成任務的人數</div><div id="qtStatPlayers" class="text-2xl font-black text-sky-600 mt-1">0 人</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow border border-slate-200"><div class="text-xs font-bold text-slate-500">本週抽獎券（全班）</div><div id="qtStatTickets" class="text-2xl font-black text-amber-600 mt-1">0 張</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow border border-slate-200"><div class="text-xs font-bold text-slate-500">本週 7 張全拿</div><div id="qtStatFull" class="text-2xl font-black text-emerald-600 mt-1">0 人</div></div>
+      </div>
+      <div class="bg-white rounded-3xl p-6 shadow border border-slate-200">
+        <h3 class="text-lg font-black text-slate-800">每位同學的抽獎券</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">活動期間 12/15～1/3，每週一 00:00 換新任務。每個遊戲 1 項任務（有兩個選項的每人隨機抽一個），完成 1 項得 1 張抽獎券，一週最多 7 張。只有「本週開始後」做的事才算。學生端在首頁「📋 本週任務」看得到自己的任務和張數。測試帳號不算在上面的統計。</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead id="qtHead"></thead>
+            <tbody id="qtTableBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
@@ -667,16 +687,16 @@
 </div>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261212b"></script>
+<script src="common.js?v=20261214a"></script>
 <script src="fraction-data.js?v=20261129a"></script>
 <script src="campus-data.js?v=20261129b"></script>
 <script src="power-data.js?v=20261129a"></script>
-<script src="grow-data.js?v=20261207d"></script>
+<script src="grow-data.js?v=20261214a"></script>
 <script src="detective-data.js?v=20261212b"></script>
 <script src="gaudi-data.js?v=20261212a"></script>
 <script src="food-data.js?v=20261129a"></script>
 <script src="food-q.js?v=20261129a"></script>
 <script src="food-art.js?v=20261129a"></script>
-<script src="teacher.js?v=20261212b"></script>
+<script src="teacher.js?v=20261214a"></script>
 </body>
 </html>

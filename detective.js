@@ -573,6 +573,7 @@ async function finishBuild() {
   DT.done[c.id] = { t: Date.now(), perfect: perfect || !!(prev && prev.perfect) };
   DT.cur = null;
   try { await save(coins); } catch (e) { reportError("存檔", e); }
+  questEvent(STU, "det_build");
   BUSY = false;
   const nextC = DET_CASES[c.k + 1];
   openDt(`<div class="text-center">

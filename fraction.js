@@ -256,6 +256,7 @@ async function handleAnswerSelect(opt, clickedBtn) {
     setBadge("⚠️ 作答未同步（點我看原因）", "bg-rose-100 text-rose-700 cursor-pointer");
     document.getElementById("syncBadge").onclick = () => alert(explainFirebaseError(e));
   }
+  questStreak(currentStudent, isCorrect);
   renderStudentDashboard();
 
   // 顯示作答回饋
@@ -402,6 +403,7 @@ async function triggerBlindBoxDraw(isShardAutoExchange = false) {
     setBadge("⚠️ 抽獎未同步（點我看原因）", "bg-rose-100 text-rose-700 cursor-pointer");
     document.getElementById("syncBadge").onclick = () => alert(explainFirebaseError(e));
   }
+  questEvent(currentStudent, "frac_box");
   renderStudentDashboard();
   renderCollectionGrid();
 
