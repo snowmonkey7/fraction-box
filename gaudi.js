@@ -612,7 +612,7 @@ function xmasPicker(id) {
       <div class="k-mon-img"><img src="${img}" alt=""/></div>
       <div class="text-[11px] font-black mt-0.5">${name}${on === wear ? "・穿著" : ""}</div></button>`;
   const plain = monsterImg(id, 0);   // 傳 0：不套用聖誕造型
-  return `<div class="grid grid-cols-2 gap-2" style="max-width:220px">${btn(false, plain, "原本")}${btn(true, "images/xmas/" + id + ".jpg", "聖誕")}</div>
+  return `<div class="grid grid-cols-2 gap-2" style="max-width:220px">${btn(false, plain, "原本")}${btn(true, "images/xmas/" + id + ".webp", "聖誕")}</div>
   <div class="text-[11px] font-bold text-[#5B6B78] mt-1">造型只會改變樣子，攻擊和招式都一樣。</div>`;
 }
 async function wearXmas(id, on) {

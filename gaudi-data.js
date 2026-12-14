@@ -153,7 +153,7 @@ const HERO_SKINS = [
 let HERO_SKIN = 1;            // 目前這位同學穿的服裝（各頁面讀進學生資料後設定）
 function setHeroSkin(lv) { HERO_SKIN = [1, 2, 3, 4].includes(Number(lv)) ? Number(lv) : 1; }
 function heroSkinImg(lv) {
-  if (Number(lv) === 4) return "images/xmas/gHero.jpg";
+  if (Number(lv) === 4) return "images/xmas/gHero.webp";
   return "images/gaudi/" + (HERO_SKINS.find(x => x.lv === Number(lv)) || HERO_SKINS[0]).img + ".jpg";
 }
 
@@ -177,7 +177,7 @@ const myXmasList = () => Object.keys(XMAS_WEAR);
 function monsterImg(id, skin) {
   const sk = (skin && typeof skin === "object") ? skin : null;
   if (id === "gHero") return heroSkinImg(sk ? sk.h : (skin || HERO_SKIN));
-  if (XMAS_SKIN_IDS.includes(id) && (sk ? Array.isArray(sk.x) && sk.x.includes(id) : (skin == null && XMAS_WEAR[id]))) return "images/xmas/" + id + ".jpg";
+  if (XMAS_SKIN_IDS.includes(id) && (sk ? Array.isArray(sk.x) && sk.x.includes(id) : (skin == null && XMAS_WEAR[id]))) return "images/xmas/" + id + ".webp";
   if (id === "gInf") return "images/campus/cboss.jpg";
   if (HAS_CAMPUS && isCampusId(id)) return campusImg(id);
   if (HAS_GROW && isGrowId(id)) return growImg(id);

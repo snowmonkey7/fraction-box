@@ -438,7 +438,7 @@ function giftChooser(p) {
       <div class="grid ${isSp ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} gap-2 mt-4">
         ${list.map(x => {
           const owned = !isSp && have.includes(x.id);
-          const img = isSp ? `images/campus/${x.id}.jpg` : `images/xmas/${x.id}.jpg`;
+          const img = isSp ? `images/campus/${x.id}.jpg` : `images/xmas/${x.id}.webp`;
           return `<button type="button" class="gb-pick" data-id="${x.id}" ${owned ? "disabled" : `onclick="giftChoosePick('${x.id}')"`}>
             <img src="${img}" alt="" loading="lazy"/>
             <div class="text-sm font-black mt-1 leading-tight">${escapeHtml(x.name)}</div>
@@ -477,7 +477,7 @@ async function giftChooseOk() {
   const avail = giftAvail(giftFresh(stu.gift, stu.wq), stu.wq);
   const more = giftNorm(stu.gift).inv.pend.length;
   giftPanel(`<div class="gb-reveal p-6 text-center gb-pop">
-      <img src="${isSp ? `images/campus/${id}.jpg` : `images/xmas/${id}.jpg`}" alt="" class="w-44 h-44 mx-auto rounded-2xl border-[3px] border-[#1E2A33] object-cover bg-white"/>
+      <img src="${isSp ? `images/campus/${id}.jpg` : `images/xmas/${id}.webp`}" alt="" class="w-44 h-44 mx-auto rounded-2xl border-[3px] border-[#1E2A33] object-cover bg-white"/>
       <p class="k-display text-2xl mt-3">${isSp ? `${escapeHtml(x.name)} 成為你的夥伴了！` : `得到「${escapeHtml(x.name)}」的聖誕造型！`}</p>
       <p class="font-bold text-[#5B6B78] mt-2">${isSp ? "在高第、校園的「我的夥伴」都看得到牠。" : id === "gHero" ? "到高第的魔法建築或校園的魔法探險點「高第」，就能換上聖誕服裝。" : "到高第的魔法建築或校園的魔法探險的「我的夥伴」點牠，就能換上聖誕造型。"}</p>
       <button type="button" class="k-btn k-btn--yellow w-full mt-5 py-3" onclick="${more ? "giftChooseNext()" : avail ? "giftRender()" : "giftClose()"}">${more ? "繼續挑選" : avail ? `繼續開禮物（還有 ${avail} 次）` : "太棒了！"}</button>
