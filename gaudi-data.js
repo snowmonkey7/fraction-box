@@ -147,15 +147,37 @@ function maxHeartsOf(id) {
 const HERO_SKINS = [
   { lv: 1, name: "初級", img: "boss1" },
   { lv: 2, name: "中級", img: "boss2" },
-  { lv: 3, name: "高級", img: "boss3" }
+  { lv: 3, name: "高級", img: "boss3" },
+  { lv: 4, name: "聖誕", img: "xmas" }     // 聖誕禮物盒的造型
 ];
 let HERO_SKIN = 1;            // 目前這位同學穿的服裝（各頁面讀進學生資料後設定）
-function setHeroSkin(lv) { HERO_SKIN = [1, 2, 3].includes(Number(lv)) ? Number(lv) : 1; }
-function heroSkinImg(lv) { return "images/gaudi/" + (HERO_SKINS.find(x => x.lv === Number(lv)) || HERO_SKINS[0]).img + ".jpg"; }
+function setHeroSkin(lv) { HERO_SKIN = [1, 2, 3, 4].includes(Number(lv)) ? Number(lv) : 1; }
+function heroSkinImg(lv) {
+  if (Number(lv) === 4) return "images/xmas/gHero.jpg";
+  return "images/gaudi/" + (HERO_SKINS.find(x => x.lv === Number(lv)) || HERO_SKINS[0]).img + ".jpg";
+}
 
-// skin：只有 PvP 顯示對手的高第時才會傳；平常用自己穿的服裝
+/* ---------- 聖誕造型（聖誕禮物盒得到；高第的聖誕服裝是上面的 lv 4） ----------
+   得到哪些：stu.gift.inv.skin；穿不穿：stu.gaudi.xs[id] = 1 */
+const XMAS_SKIN_IDS = ["gc7", "gc10", "g5", "gc13", "gc5"];
+let XMAS_WEAR = {};           // 這位同學現在穿著聖誕造型的角色
+function xmasOwned(stu) {
+  const inv = stu && stu.gift && stu.gift.inv;
+  return inv && Array.isArray(inv.skin) ? inv.skin : [];
+}
+function setXmasWear(stu) {
+  const own = xmasOwned(stu), xs = (stu && stu.gaudi && stu.gaudi.xs) || {};
+  XMAS_WEAR = {};
+  XMAS_SKIN_IDS.forEach(id => { if (own.includes(id) && Number(xs[id])) XMAS_WEAR[id] = true; });
+}
+const myXmasList = () => Object.keys(XMAS_WEAR);
+
+// skin：PvP 顯示雙方的角色時會傳 { h: 高第服裝, x: [穿聖誕造型的角色] }（舊房間只有數字＝高第服裝）；
+// 沒傳就用自己穿的
 function monsterImg(id, skin) {
-  if (id === "gHero") return heroSkinImg(skin || HERO_SKIN);
+  const sk = (skin && typeof skin === "object") ? skin : null;
+  if (id === "gHero") return heroSkinImg(sk ? sk.h : (skin || HERO_SKIN));
+  if (XMAS_SKIN_IDS.includes(id) && (sk ? Array.isArray(sk.x) && sk.x.includes(id) : (skin == null && XMAS_WEAR[id]))) return "images/xmas/" + id + ".jpg";
   if (id === "gInf") return "images/campus/cboss.jpg";
   if (HAS_CAMPUS && isCampusId(id)) return campusImg(id);
   if (HAS_GROW && isGrowId(id)) return growImg(id);

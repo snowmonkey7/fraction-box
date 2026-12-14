@@ -100,6 +100,11 @@
       <span id="questBarText" class="font-bold text-[#5B6B78] flex-1 min-w-[12rem]"></span>
       <span class="k-btn k-btn--sm k-btn--yellow">查看任務</span>
     </button>
+    <button type="button" id="giftBar" onclick="openGiftFromMenu()" class="hidden w-full k-modal -mt-4 mb-7 px-5 py-3 text-left flex flex-wrap items-center gap-x-4 gap-y-1" style="background:#1F4D3A;color:#FFF7EA">
+      <span class="k-display text-2xl" style="color:#FFD45C">🎁 聖誕禮物盒</span>
+      <span id="giftBarText" class="font-bold flex-1 min-w-[12rem]"></span>
+      <span id="giftBarBtn" class="k-btn k-btn--sm k-btn--yellow">打開</span>
+    </button>
 
     <!-- 第一層：兩個大區塊 -->
     <div id="menuHub" class="grid md:grid-cols-2 gap-8 md:gap-10">
@@ -255,8 +260,9 @@
 </main>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261214b"></script>
+<script src="common.js?v=20261215a"></script>
 <script src="special-gift.js?v=20261201a"></script>
+<script src="gift.js?v=20261215a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
 /* 首頁：登入與遊戲目錄 */
@@ -318,14 +324,27 @@ function renderQuestBar(stu) {
   bar.classList.remove("hidden");
   if (now < QUEST_START) {
     document.getElementById("questBarDots").innerHTML = "";
-    document.getElementById("questBarText").textContent = "12/15（二）開始！每完成 1 項任務得到 1 張抽獎券，一週最多 7 張。";
+    document.getElementById("questBarText").textContent = "12/15（二）開始！每完成 1 項任務就能開 1 個聖誕禮物，一週最多 7 個。";
+    document.getElementById("giftBar").classList.add("hidden");
     return;
   }
   const list = questList(questFresh(stu.wq));
   const n = list.filter(x => x.done).length;
-  document.getElementById("questBarDots").innerHTML = list.map(x => `<span title="${escapeHtml(x.game)}" style="width:1.4rem;height:1.4rem;border-radius:999px;border:2.5px solid #1E2A33;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;background:${x.done ? "#FFC857" : "#fff"}">${x.done ? "🎟" : ""}</span>`).join("");
-  document.getElementById("questBarText").textContent = `這週已經得到 ${n} 張抽獎券（共 ${list.length} 項任務）・${questWeekLabel(questWeekKey())}`;
+  document.getElementById("questBarDots").innerHTML = list.map(x => `<span title="${escapeHtml(x.game)}" style="width:1.4rem;height:1.4rem;border-radius:999px;border:2.5px solid #1E2A33;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;background:${x.done ? "#FFC857" : "#fff"}">${x.done ? "🎁" : ""}</span>`).join("");
+  document.getElementById("questBarText").textContent = `這週完成 ${n} / ${list.length} 項任務・${questWeekLabel(questWeekKey())}`;
+  renderGiftBar(stu);
 }
+function renderGiftBar(stu) {
+  const bar = document.getElementById("giftBar");
+  if (typeof giftStatus !== "function" || !questActive()) { bar.classList.add("hidden"); return; }
+  const st = giftStatus(stu);
+  bar.classList.remove("hidden");
+  document.getElementById("giftBarText").textContent = st.pend ? `還有 ${st.pend} 張兌換券還沒挑選！`
+    : st.avail ? `還有 ${st.avail} 個禮物可以開！` : `這週開了 ${st.opened} / ${GIFT_BOXES} 個・完成任務就能再開`;
+  document.getElementById("giftBarBtn").textContent = st.avail || st.pend ? "馬上開！" : "看看";
+}
+function openGiftFromMenu() { if (QUEST_STU) giftOpenModal(QUEST_STU); }
+window.onGiftClosed = () => { if (QUEST_STU) { renderQuestBar(QUEST_STU); document.getElementById("menuCoins").textContent = QUEST_STU.coins || 0; } };
 function openQuest() {
   const stu = QUEST_STU;
   if (!stu || document.getElementById("questModal")) return;
@@ -336,7 +355,7 @@ function openQuest() {
   let body;
   if (now < QUEST_START) {
     body = `<p class="font-bold leading-relaxed">每週任務從 <b>12/15（二）00:00</b> 開始，到 <b>1/3</b> 結束。</p>
-      <p class="font-bold leading-relaxed mt-2">每個遊戲有 1 項任務，完成 1 項就得到 1 張抽獎券（一週最多 7 張，張張有獎）。每週一 00:00 換新任務。</p>`;
+      <p class="font-bold leading-relaxed mt-2">每個遊戲有 1 項任務，完成 1 項就能馬上打開 1 個聖誕禮物（一週最多 7 個，個個有獎）。每週一 00:00 換新任務。</p>`;
   } else {
     const wq = questFresh(stu.wq);
     const list = questList(wq);
@@ -354,12 +373,12 @@ function openQuest() {
               <p class="font-bold">${escapeHtml(x.t)}</p>
               <div class="mt-1.5 h-2.5 rounded-full bg-[#E3EAF0] overflow-hidden"><div style="width:${Math.round(x.p / x.n * 100)}%;height:100%;background:${x.done ? "#F2A93B" : "#4A90E2"}"></div></div>
             </div>
-            <span class="font-bold whitespace-nowrap ${x.done ? "text-[#B45309]" : ""}">${x.done ? "🎟 完成" : `${x.p} / ${x.n}`}</span>
+            <span class="font-bold whitespace-nowrap ${x.done ? "text-[#B45309]" : ""}">${x.done ? "🎁 完成" : `${x.p} / ${x.n}`}</span>
           </div>
         </a>`).join("")}</div>
-      <p class="mt-4 font-bold">這週的抽獎券：<b class="text-[#E0457B] text-xl">${questDoneCount(wq)}</b> 張</p>
-      ${weeks.length ? `<p class="mt-1 text-sm font-bold text-[#5B6B78]">之前：${weeks.map(w => `${questWeekLabel(w)} ${hist[w]} 張`).join("、")}</p>` : ""}
-      <p class="mt-2 text-sm font-bold text-[#5B6B78]">完成的任務要等下週一才會換新。每週老師會抽一次獎，張張有獎！</p>`;
+      <p class="mt-4 font-bold">這週完成：<b class="text-[#E0457B] text-xl">${questDoneCount(wq)}</b> 項任務</p>
+      ${weeks.length ? `<p class="mt-1 text-sm font-bold text-[#5B6B78]">之前：${weeks.map(w => `${questWeekLabel(w)} ${hist[w]} 項`).join("、")}</p>` : ""}
+      <p class="mt-2 text-sm font-bold text-[#5B6B78]">每完成 1 項任務，聖誕禮物盒就會跳出來讓你開 1 個禮物！完成的任務要等下週一才會換新。</p>`;
   }
   wrap.innerHTML = `<div class="k-modal max-w-lg w-full p-6 max-h-[88vh] overflow-y-auto">
     <p class="k-display text-3xl">📋 本週任務</p>

@@ -1416,6 +1416,7 @@ function renderQuestTeacher(list) {
   $t("qtStatWeek").textContent = now < QUEST_START ? "12/15 開始" : questWeekLabel(cw) + (now >= QUEST_END ? "（已結束）" : "");
   $t("qtHead").innerHTML = `<tr class="bg-slate-100 text-slate-700"><th class="py-2.5 px-3">座號</th><th class="py-2.5 px-3">姓名</th>
     <th class="py-2.5 px-3">本週任務（${questWeekLabel(cw)}）</th>
+    <th class="py-2.5 px-3">本週開到的禮物</th>
     ${weeks.map(w => `<th class="py-2.5 px-3 text-center whitespace-nowrap ${w === cw ? "text-amber-700" : ""}">${questWeekLabel(w)}</th>`).join("")}</tr>`;
   let players = 0, tickets = 0, full = 0;
   $t("qtTableBody").innerHTML = list.map(s => {
@@ -1426,15 +1427,20 @@ function renderQuestTeacher(list) {
     if (!isTest) { if (nCur) players += 1; tickets += nCur; if (nCur >= QUEST_POOL.length) full += 1; }
     const tasks = cur ? questList(cur).map(x => `<span title="${escapeHtml(x.game)}：${escapeHtml(x.t)}（${x.p}/${x.n}）" class="inline-flex w-7 h-7 mr-0.5 rounded-full text-sm items-center justify-center ${x.done ? "bg-amber-400" : "bg-slate-100"}">${x.icon}</span>`).join("")
       : `<span class="text-slate-400 font-bold">這週還沒打開遊戲</span>`;
+    const gf = (typeof giftNorm === "function") ? giftNorm(s.gift) : null;
+    const gifts = gf && gf.w === cw ? Object.keys(gf.op).map(i => GIFT_PRIZES[gf.op[i]]).filter(Boolean) : [];
+    const giftCell = gifts.length ? gifts.map(P => `<span title="${escapeHtml(P.name)}" class="inline-block mr-0.5 text-lg">${P.icon}</span>`).join("")
+      + `<div class="text-[11px] text-slate-500 font-bold">${gifts.length} 個${gf.inv.pend.length ? `・${gf.inv.pend.length} 張兌換券還沒選` : ""}</div>` : `<span class="text-slate-300 font-bold">—</span>`;
     return `<tr class="hover:bg-slate-50">
       <td class="py-2.5 px-3 font-black">${escapeHtml(s.id)}</td>
       <td class="py-2.5 px-3 font-bold text-slate-600 whitespace-nowrap">${escapeHtml(s.name)}${isTest ? ' <span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">測試</span>' : ""}</td>
       <td class="py-2.5 px-3 whitespace-nowrap">${tasks}</td>
-      ${weeks.map(w => { const n = Number(hist[w]) || 0; return `<td class="py-2.5 px-3 text-center font-black ${n ? (w === cw ? "text-amber-600" : "text-slate-700") : "text-slate-300"}">${n} 張</td>`; }).join("")}
+      <td class="py-2.5 px-3 min-w-[9rem]">${giftCell}</td>
+      ${weeks.map(w => { const n = Number(hist[w]) || 0; return `<td class="py-2.5 px-3 text-center font-black ${n ? (w === cw ? "text-amber-600" : "text-slate-700") : "text-slate-300"}">${n} 項</td>`; }).join("")}
     </tr>`;
   }).join("");
   $t("qtStatPlayers").textContent = `${players} 人`;
-  $t("qtStatTickets").textContent = `${tickets} 張`;
+  $t("qtStatTickets").textContent = `${tickets} 項`;
   $t("qtStatFull").textContent = `${full} 人`;
 }
 

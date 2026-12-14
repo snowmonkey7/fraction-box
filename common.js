@@ -328,7 +328,7 @@ async function saveStudentProgress(studentObj, coinDelta = 0) {
 }
 
 // 每個遊戲各自存在學生資料裡的一個欄位（例如高第遊戲存在 gaudi）
-const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow", "detective", "wq", "avatar"];
+const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow", "detective", "wq", "avatar", "gift"];
 // 只有老師能改的欄位：gaudiOpen = 高第遊戲開放到第幾棟（0 = 不能進入，1～4 = 開放到第幾棟）
 const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "detectiveOpen", "locked", "lockedAt"];
 // dressOpen = 換裝扭蛋開放幾台扭蛋機（0 = 不能玩）
@@ -560,11 +560,20 @@ function startPlayHoursWatch(stu, onClose) {
 /* ---------- 給學生的公告：新公告登入後跳出一次；首頁「📢 公告」可以隨時再看全部 ---------- */
 // 新公告加在最前面，id 不要重複
 const NOTICES = [
+  { id: "n20261215", date: "12/15", title: "🎁 聖誕禮物盒開張！", html: `
+    <p>每週任務改成<b>當場開禮物</b>啦！</p>
+    <ul class="list-disc pl-6 mt-3 space-y-1.5">
+      <li>每個人每週都有 <b>20 個禮物盒</b>，每個人的獎品位置都不一樣。</li>
+      <li>每<b>完成 1 項每週任務</b>，禮物盒就會跳出來，選一個打開！（一週最多 7 項任務）</li>
+      <li>開過的盒子這週不能再開，<b>每週一 00:00</b> 換成全新的 20 個盒子。</li>
+    </ul>
+    <p class="mt-3 font-bold">禮物裡有：🐉 四大神獸蛋、✨ 十二星座神獸蛋、🎫 特殊角色四選一、🎄 聖誕造型六選一、💰 100～500 金幣、🪔 傳說薰香、🎒 高級書包、🍀 神獸蛋 55% 券、⏰ 孵化完成券、⬆️ 夥伴直升券、🔁 再開一次！</p>
+    <p class="mt-3">個個有獎，快去完成任務吧！🎄</p>` },
   { id: "n20261214", date: "12/14", title: "🥚 神獸蛋機率調整", html: `
     <p>因為大家的努力，上禮拜以前的作業都已經繳交了！👏</p>
     <p class="mt-3">不過今天還是有部分同學沒有交作業，所以這次只能把<b>神獸蛋的機率微調到 <span class="text-[#E0457B]">5%</span></b>（使用機率提升器是 25%）。</p>
     <p class="mt-3">請大家繼續加油，說不定哪一天機率還會再提升喔！</p>
-    <p class="mt-4 p-3 rounded-xl bg-[#FFF6D6] border-2 border-[#1E2A33]/20">📋 <b>每週任務</b>從 12/15 開始到 1/3！每完成一項任務就能得到 1 張抽獎券，一週最多 7 張，張張有獎。任務在首頁的「📋 本週任務」查看，每週一 00:00 換新任務。</p>` },
+    <p class="mt-4 p-3 rounded-xl bg-[#FFF6D6] border-2 border-[#1E2A33]/20">📋 <b>每週任務</b>從 12/15 開始到 1/3！每完成一項任務就能馬上打開 1 個聖誕禮物，一週最多 7 個，個個有獎。任務在首頁的「📋 本週任務」查看，每週一 00:00 換新任務。</p>` },
   { id: "n20261212", date: "12/12", title: "🎄 下週活動預告", html: `
     <p>聖誕節快到了！同時也要恭喜全班同學，<b>作業大部分都完成了</b>（可能還有零星幾頁，沒關係，慢慢補完就好）👏</p>
     <p class="mt-3">所以<b>下週開始</b>會有<span class="text-[#E0457B]">聖誕節相關的活動任務</span>，完成任務就能獲得隨機獎勵：</p>
@@ -715,7 +724,8 @@ async function questEvent(stu, key, n = 1, mode = "add") {
     if (result) stu.wq = result.wq;
     if (finished) {
       const got = questDoneCount(stu.wq);
-      questToast(`📋 每週任務完成：${escapeHtml(finished.game)}「${escapeHtml(finished.t)}」<br/>得到 1 張抽獎券！（這週共 ${got} 張）`);
+      questToast(`📋 每週任務完成：${escapeHtml(finished.game)}「${escapeHtml(finished.t)}」<br/>可以開 1 個聖誕禮物！（這週完成 ${got} 項）`);
+      if (typeof giftAfterTicket === "function") giftAfterTicket(stu);
     }
   } catch (e) { console.warn("每週任務記錄失敗", e); }
 }

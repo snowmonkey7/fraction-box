@@ -139,8 +139,12 @@
             <button id="slotB" class="gr-slot" onclick="clearSlot(1)"></button>
           </div>
           <label class="flex items-start gap-2 mt-4 p-3 rounded-2xl border-2 border-[#1E2A33] bg-[#FFF4CC] cursor-pointer">
-            <input id="boostChk" type="checkbox" class="w-5 h-5 mt-0.5" onchange="renderFuse()" />
+            <input id="boostChk" type="checkbox" class="w-5 h-5 mt-0.5" onchange="if(this.checked)$('t55Chk').checked=false;renderFuse()" />
             <span class="font-bold text-sm">使用機率提升器（<span class="jsBoostPrice">150</span> 金幣）：神獸蛋的機率從 5% 提高到 25%。每次融合只能用 1 個。</span>
+          </label>
+          <label id="t55Box" class="hidden flex items-start gap-2 mt-2 p-3 rounded-2xl border-2 border-[#1E2A33] bg-[#E3F7EA] cursor-pointer">
+            <input id="t55Chk" type="checkbox" class="w-5 h-5 mt-0.5" onchange="if(this.checked)$('boostChk').checked=false;renderFuse()" />
+            <span class="font-bold text-sm">🍀 使用神獸蛋 55% 券（還有 <b id="t55N">0</b> 張）：神獸蛋的機率變成 55%。不能和機率提升器一起用。</span>
           </label>
           <button id="btnFuse" onclick="askFuse()" class="k-btn k-btn--yellow w-full mt-4 py-3 text-lg">開始融合</button>
           <p class="text-xs font-bold text-[#C2410C] mt-2">融合後，放進去的兩隻夥伴各少 1 隻，而且這兩種夥伴的等級會回到 +0。</p>
@@ -149,7 +153,7 @@
           <p class="k-display text-xl">融合會得到什麼？</p>
           <p class="text-sm font-bold text-[#5B6B78] mt-1">每一種組合都有自己的專屬夥伴，配方要自己去發現喔！</p>
           <table class="gr-odds w-full mt-3 text-sm font-bold">
-            <thead><tr class="text-[#5B6B78]"><th>結果</th><th>平常</th><th>用提升器</th></tr></thead>
+            <thead><tr class="text-[#5B6B78]"><th>結果</th><th>平常</th><th id="oddsHead">用提升器</th></tr></thead>
             <tbody id="oddsBody"></tbody>
           </table>
           <p class="text-xs font-bold text-[#5B6B78] mt-3">普通蛋孵化 <span class="jsEggN">20</span> 分鐘、神獸蛋孵化 <span class="jsEggB">3</span> 小時。孵蛋室可以用加速器（<span class="jsSpeedP">20</span> 金幣縮短 <span class="jsSpeedM">10</span> 分鐘）。</p>
@@ -216,11 +220,12 @@
 </div>
 
 <script src="config.js?v=20261129a"></script>
-<script src="common.js?v=20261214b"></script>
+<script src="common.js?v=20261215a"></script>
+<script src="gift.js?v=20261215a"></script>
 <script src="campus-data.js?v=20261129b"></script>
-<script src="grow-data.js?v=20261214a"></script>
-<script src="gaudi-data.js?v=20261212a"></script>
+<script src="grow-data.js?v=20261215a"></script>
+<script src="gaudi-data.js?v=20261215a"></script>
 <script src="grow-q.js?v=20261212a"></script>
-<script src="grow.js?v=20261214a"></script>
+<script src="grow.js?v=20261215a"></script>
 </body>
 </html>

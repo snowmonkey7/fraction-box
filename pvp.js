@@ -89,9 +89,11 @@ function myPool() {
 // 我的高第穿哪一套服裝（要有服裝也要有高第）
 function mySkin() {
   const lv = Number(G && G.heroSkin) || 1;
-  return (lv === 2 && STU.pvp.sk2) || (lv === 3 && STU.pvp.sk3) ? lv : 1;
+  return (lv === 2 && STU.pvp.sk2) || (lv === 3 && STU.pvp.sk3) || (lv === 4 && xmasOwned(STU).includes("gHero")) ? lv : 1;
 }
-const skinOf = side => (R && R[side] && R[side].skin) || 1;
+// 對戰時雙方的造型：h = 高第服裝、x = 穿聖誕造型的角色
+const skinOf = side => ({ h: (R && R[side] && R[side].skin) || 1, x: (R && R[side] && R[side].xs) || [] });
+const mySkinObj = () => ({ h: mySkin(), x: myXmasList() });
 const eligible = () => PVP_NEED.every(id => G && G.beaten && G.beaten[id]);
 
 /* ---------------- 交易小幫手：讀一份文件、改好、整份寫回 ---------------- */
@@ -118,6 +120,9 @@ window.onPageReady = async () => {
   G = STU.gaudi || {};
   if (typeof setPartnerLv === "function") setPartnerLv(G.lv);
   ensurePvp(STU);
+  if (typeof giftClaimGaudi === "function") giftClaimGaudi(STU);   // 禮物盒的特殊角色（只放在手上，不存檔）
+  G = STU.gaudi || {};
+  setXmasWear(STU);
   setHeroSkin(mySkin());
   const t = teacherOfStudent(STU.id);
   $("viewLoading").classList.add("hidden");
@@ -163,7 +168,7 @@ function renderLobby() {
   $("lobbyMsg").innerHTML = msg ? `<div class="k-note">${msg}</div>` : `<div class="k-note k-note--ok">✅ 競技場開放中！選一種對戰開始吧。</div>`;
   const can = OPEN && ok && myPool().length >= 2;
   ["btnFair", "btnCreate", "btnJoin"].forEach(id => { $(id).disabled = !can; $(id).style.opacity = can ? "" : ".5"; });
-  $("myPoolList").innerHTML = myPool().map(id => `<button class="pv-pool-btn" onclick="showMonInfo('${id}')" aria-label="看${escapeHtml(monName(id))}的資料">${monChip(id, "", mySkin())}</button>`).join("") || `<p class="text-sm font-bold text-[#8C9AA6]">還沒有夥伴</p>`;
+  $("myPoolList").innerHTML = myPool().map(id => `<button class="pv-pool-btn" onclick="showMonInfo('${id}')" aria-label="看${escapeHtml(monName(id))}的資料">${monChip(id, "", mySkinObj())}</button>`).join("") || `<p class="text-sm font-bold text-[#8C9AA6]">還沒有夥伴</p>`;
 }
 // 點夥伴：放大看資料和技能
 function showMonInfo(id) {
@@ -178,7 +183,7 @@ function showMonInfo(id) {
   const game = (typeof CAMPUS_WILD !== "undefined" && (CAMPUS_WILD.includes(m) || CAMPUS_GUARDIANS.includes(m))) ? "校園的魔法探險" : "高第的魔法建築";
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-14 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
   $("monInfoBody").innerHTML = `
-    <div class="k-mon-img border-[3px] border-[#1E2A33] mx-auto" style="width:min(240px,62vw)"><img src="${monsterImg(id, mySkin())}" alt="${escapeHtml(m.name)}"/></div>
+    <div class="k-mon-img border-[3px] border-[#1E2A33] mx-auto" style="width:min(240px,62vw)"><img src="${monsterImg(id, mySkinObj())}" alt="${escapeHtml(m.name)}"/></div>
     <h3 class="k-display text-3xl mt-3">${escapeHtml(m.name)}</h3>
     <div class="mt-1"><span class="k-chip" style="background:${kindColor};color:#fff">${kind}</span>
       <span class="k-chip">${escapeHtml(hero || grow ? place : game + "・" + place)}</span>${lvTag(id) ? ` <span class="k-chip k-chip--yellow">${lvTag(id)}</span>` : ""}</div>
@@ -229,7 +234,7 @@ async function startFairInner() {
   $("waitText").textContent = "正在找同樣在等待的同學，找到就會開始。";
   $("waitCode").classList.add("hidden");
   L.waiting = "fair";
-  const me = { id: STU.id, name: STU.name || STU.id, t: now(), pool: myPool(), skin: mySkin(), lv: myLv() };
+  const me = { id: STU.id, name: STU.name || STU.id, t: now(), pool: myPool(), skin: mySkin(), xs: myXmasList(), lv: myLv() };
   let got = null;
   try {
     got = await db.runTransaction(async t => {
@@ -240,7 +245,7 @@ async function startFairInner() {
       delete q.m[STU.id];                       // 我自己以前留下的配對紀錄（舊的房間）先清掉
       if (w && w.id !== STU.id && now() - w.t < 20000 && !q.m[w.id]) {
         const rid = "_pvp_f" + rid8();
-        t.set(roomRef(rid), newRoom("fair", { id: w.id, name: w.name, skin: w.skin || 1, lv: w.lv || {} }, w.pool, me));
+        t.set(roomRef(rid), newRoom("fair", { id: w.id, name: w.name, skin: w.skin || 1, xs: w.xs || [], lv: w.lv || {} }, w.pool, me));
         q.w = null; q.m[w.id] = rid;
         t.set(qRef(), q);
         return rid;
@@ -312,7 +317,7 @@ async function createCustomInner() {
     try {
       const ok = await txDoc(roomRef(id), d => {
         if (d && d.phase !== "end" && now() - (d.created || 0) < 3600000) return { ret: false };
-        const r = newRoom("custom", { id: STU.id, name: STU.name || STU.id, skin: mySkin(), lv: myLv() }, myPool(), null);
+        const r = newRoom("custom", { id: STU.id, name: STU.name || STU.id, skin: mySkin(), xs: myXmasList(), lv: myLv() }, myPool(), null);
         r.code = code;
         return { write: r, ret: true };
       });
@@ -345,7 +350,7 @@ async function joinCustomInner() {
       if (!d || d.phase !== "wait") return { ret: "找不到這個房間，或是已經開始對戰了。" };
       if (d.A.id === STU.id) return { ret: "這是你自己建的房間喔！" };
       if (d.cls !== CLS) return { ret: "只能和同班同學對戰喔！" };
-      d.B = { id: STU.id, name: STU.name || STU.id, skin: mySkin(), lv: myLv() };
+      d.B = { id: STU.id, name: STU.name || STU.id, skin: mySkin(), xs: myXmasList(), lv: myLv() };
       d.pool.B = myPool();
       d.phase = "pick";
       d.hb = { A: now(), B: now() };
@@ -359,7 +364,7 @@ async function joinCustomInner() {
 function newRoom(mode, a, poolA, b) {
   return {
     mode, cls: CLS, created: now(),
-    A: a, B: b ? { id: b.id, name: b.name, skin: b.skin || 1, lv: b.lv || {} } : null,
+    A: a, B: b ? { id: b.id, name: b.name, skin: b.skin || 1, xs: b.xs || [], lv: b.lv || {} } : null,
     pool: { A: poolA || [], B: b ? b.pool : [] },
     phase: b ? "pick" : "wait",
     pi: 0, picks: { A: [], B: [] }, ban: { A: "", B: "" },

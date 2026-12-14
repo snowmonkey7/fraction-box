@@ -33,6 +33,9 @@ function normGrow(s) {
   ["lockUntil", "ans", "cor", "tries", "ups", "fails", "fused", "hatched", "beasts", "boosts", "speeds"].forEach(k => { g[k] = Math.max(0, Number(g[k]) || 0); });
   if (!Array.isArray(g.eggs)) g.eggs = [];
   g.eggs = g.eggs.filter(e => e && e.id && growMon(e.id));
+  // 聖誕禮物盒的道具券用掉幾張
+  const gu = (g.gu && typeof g.gu === "object") ? g.gu : {};
+  g.gu = { hatch: Math.max(0, Number(gu.hatch) || 0), up: Math.max(0, Number(gu.up) || 0), b55: Math.max(0, Number(gu.b55) || 0) };
   if (!Array.isArray(g.recent)) g.recent = [];
   if (g.active && (typeof g.active !== "object" || !PASSAGE[g.active.p])) g.active = null;
   s.grow = g;
@@ -48,12 +51,23 @@ async function refetch() {
     const fresh = await fetchStudent(STU.id);
     if (fresh) {
       STU.coins = fresh.coins;
-      STU.gaudi = fresh.gaudi; STU.grow = fresh.grow;
+      STU.gaudi = fresh.gaudi; STU.grow = fresh.grow; STU.gift = fresh.gift;
       G = normGaudi(STU); GR = normGrow(STU);
+      claimGifts();
       setPartnerLv(G.lv);
     }
   } catch (e) { /* 讀不到就用手上的 */ }
 }
+
+// 聖誕禮物盒：神獸蛋、薰香、書包、特殊角色收進來（收過的不會重複）
+function claimGifts() {
+  if (typeof giftClaimGaudi !== "function") return false;
+  const a = giftClaimGaudi(STU), b = giftClaimGrow(STU);
+  G = normGaudi(STU); GR = normGrow(STU);
+  setXmasWear(STU);
+  return a || b;
+}
+const ticketLeft = k => (typeof giftItemLeft === "function" ? giftItemLeft(STU, k) : 0);
 
 /* ---------------- 夥伴 ---------------- */
 const countOf = id => isGuardianId(id) ? (G.beaten[id] ? 1 : 0) : (Number(G.caught[id]) || 0);
@@ -89,7 +103,12 @@ window.onPageReady = async () => {
   if (!isGrowOpen(STU)) { $("viewLocked").classList.remove("hidden"); return; }
   G = normGaudi(STU);
   GR = normGrow(STU);
+  if (claimGifts()) { try { await save(["gaudi", "grow"]); } catch (e) { reportError("存檔", e); } }
   setPartnerLv(G.lv);
+  window.addEventListener("giftchange", async () => {
+    if (claimGifts()) { try { await save(["gaudi", "grow"]); } catch (e) { reportError("存檔", e); } }
+    renderAll();
+  });
   $("grStuId").textContent = STU.id;
   $("grStuName").textContent = STU.name || "";
   $("viewGame").classList.remove("hidden");
@@ -171,7 +190,32 @@ function askUpgrade(id) {
     <div class="grid grid-cols-2 gap-2 mt-5">
       <button onclick="closeGr()" class="k-btn bg-white py-2.5">再想想</button>
       <button onclick="startChallenge('${id}')" class="k-btn k-btn--yellow py-2.5">開始挑戰</button>
-    </div>`);
+    </div>
+    ${ticketLeft("up") ? `<button onclick="useUpTicket('${id}')" class="k-btn k-btn--tomato w-full mt-2 py-2.5">⬆️ 用夥伴直升券直接 +1（還有 ${ticketLeft("up")} 張）</button>` : ""}`);
+}
+// 聖誕禮物盒的「夥伴直升券」：不用答題直接 +1
+async function useUpTicket(id) {
+  if (BUSY) return;
+  BUSY = true;
+  await refetch();
+  const lv = lvOf(id);
+  if (ticketLeft("up") <= 0 || countOf(id) <= 0 || lv >= GROW_MAX_LV) {
+    BUSY = false; renderAll();
+    msg("不能使用", ticketLeft("up") <= 0 ? "你沒有夥伴直升券了。" : "這隻夥伴已經是 +3，或已經不在了。");
+    return;
+  }
+  G.lv[id] = lv + 1;
+  GR.gu.up += 1;
+  try { await save(["gaudi", "grow"]); }
+  catch (e) { reportError("存檔", e); BUSY = false; await refetch(); renderAll(); return; }
+  BUSY = false;
+  setPartnerLv(G.lv);
+  renderAll();
+  const m = MON(id);
+  openGr(`<div class="text-center"><div class="w-32 mx-auto gr-pop">${monThumb(id)}</div>
+    <h3 class="k-display text-3xl mt-3">${m.name} 變成 +${lv + 1}！</h3>
+    <p class="font-bold text-[#5B6B78] mt-1">攻擊變成 ${attackOf(id)}・夥伴直升券還有 ${ticketLeft("up")} 張</p>
+    <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-5 py-2.5">太棒了！</button></div>`);
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function pickPassage() {
@@ -325,8 +369,15 @@ function renderFuse() {
       : `<div class="text-3xl">🥚</div><div class="text-sm font-bold text-[#5B6B78] mt-1">從下面選一隻 +3 夥伴</div>`;
   };
   slot(0); slot(1);
-  const boost = $("boostChk").checked;
-  const R0 = growRates(false), R1 = growRates(true);
+  const t55n = ticketLeft("b55");
+  $("t55Box").classList.toggle("hidden", !t55n);
+  $("t55N").textContent = t55n;
+  if (!t55n) $("t55Chk").checked = false;
+  const t55 = $("t55Chk").checked;
+  if (t55) $("boostChk").checked = false;
+  const boost = $("boostChk").checked || t55;
+  $("oddsHead").textContent = t55 ? "用 55% 券" : "用提升器";
+  const R0 = growRates(false), R1 = growRates(t55 ? "t55" : true);
   const pct = x => (Math.round(x * 1000) / 10) + "%";
   $("oddsBody").innerHTML = [
     ["這個組合的專屬夥伴", R0.pair, R1.pair],
@@ -334,7 +385,7 @@ function renderFuse() {
     ["神獸蛋 ✨", R0.beast, R1.beast]
   ].map(([n, a, b]) => `<tr><td>${n}</td><td class="${boost ? "text-[#9AA8B4]" : ""}">${pct(a)}</td><td class="${boost ? "text-[#C2410C]" : "text-[#9AA8B4]"}">${pct(b)}</td></tr>`).join("");
   const ready = fusePick[0] && fusePick[1];
-  const cost = boost ? GROW_BOOST_PRICE : 0;
+  const cost = boost && !t55 ? GROW_BOOST_PRICE : 0;
   $("btnFuse").disabled = !ready;
   $("btnFuse").style.opacity = ready ? "" : ".55";
   $("btnFuse").textContent = ready ? (cost ? `開始融合（${cost} 金幣）` : "開始融合") : "先放進兩隻夥伴";
@@ -359,7 +410,8 @@ function clearSlot(k) { fusePick[k] = null; renderFuse(); }
 function askFuse() {
   const [a, b] = fusePick;
   if (!a || !b) return;
-  const boost = $("boostChk").checked;
+  const t55 = $("t55Chk").checked && ticketLeft("b55") > 0;
+  const boost = !t55 && $("boostChk").checked;
   if (boost && (STU.coins || 0) < GROW_BOOST_PRICE) { msg("金幣不夠", `機率提升器要 ${GROW_BOOST_PRICE} 金幣，你現在有 ${STU.coins || 0} 金幣。\n可以不用提升器直接融合。`); return; }
   openGr(`
     <h3 class="k-display text-2xl">確定要融合嗎？</h3>
@@ -368,7 +420,7 @@ function askFuse() {
       <span class="gr-plus">＋</span>
       <div class="text-center"><div class="w-24 mx-auto">${monThumb(b)}</div><div class="font-bold text-sm mt-1">${MON(b).name}</div></div>
     </div>
-    <div class="gr-note mt-4">這兩隻夥伴會各少 1 隻，而且這兩種夥伴的等級會回到 +0。${boost ? `<br/>使用機率提升器：花 <b>${GROW_BOOST_PRICE}</b> 金幣，神獸蛋機率 ${Math.round(GROW_BOOST_BEAST * 100)}%。` : ""}</div>
+    <div class="gr-note mt-4">這兩隻夥伴會各少 1 隻，而且這兩種夥伴的等級會回到 +0。${boost ? `<br/>使用機率提升器：花 <b>${GROW_BOOST_PRICE}</b> 金幣，神獸蛋機率 ${Math.round(GROW_BOOST_BEAST * 100)}%。` : ""}${t55 ? `<br/>使用神獸蛋 55% 券（用掉 1 張）：神獸蛋機率 ${Math.round(GROW_TICKET_BEAST * 100)}%。` : ""}</div>
     <div class="grid grid-cols-2 gap-2 mt-5">
       <button onclick="closeGr()" class="k-btn bg-white py-2.5">再想想</button>
       <button onclick="doFuse()" class="k-btn k-btn--yellow py-2.5">融合！</button>
@@ -377,7 +429,8 @@ function askFuse() {
 async function doFuse() {
   if (BUSY) return;
   const [a, b] = fusePick;
-  const boost = $("boostChk").checked;
+  const useT55 = $("t55Chk").checked;
+  const boost = !useT55 && $("boostChk").checked;
   BUSY = true;
   openGr(`<p class="k-display text-2xl text-center py-6">融合中…</p>`, true);
   await refetch();
@@ -389,7 +442,8 @@ async function doFuse() {
     return;
   }
   if (boost && (STU.coins || 0) < GROW_BOOST_PRICE) { BUSY = false; renderAll(); msg("金幣不夠", `機率提升器要 ${GROW_BOOST_PRICE} 金幣。`); return; }
-  const res = growRoll(growAttrOf(MON(a)), growAttrOf(MON(b)), boost);
+  if (useT55 && ticketLeft("b55") <= 0) { BUSY = false; renderAll(); msg("不能使用", "你沒有神獸蛋 55% 券了。"); return; }
+  const res = growRoll(growAttrOf(MON(a)), growAttrOf(MON(b)), useT55 ? "t55" : boost);
   const beast = res.kind === "beast";
   // 用掉兩隻夥伴
   [a, b].forEach(id => {
@@ -398,10 +452,11 @@ async function doFuse() {
     if (!G.caught[id]) { G.team = G.team.filter(x => x !== id); delete G.hurt[id]; }
   });
   const now = Date.now();
-  const egg = { k: now.toString(36) + Math.random().toString(36).slice(2, 6), id: res.id, beast, t0: now, end: now + (beast ? GROW_EGG_MIN.beast : GROW_EGG_MIN.normal) * MIN, from: [a, b], boost: boost ? 1 : 0 };
+  const egg = { k: now.toString(36) + Math.random().toString(36).slice(2, 6), id: res.id, beast, t0: now, end: now + (beast ? GROW_EGG_MIN.beast : GROW_EGG_MIN.normal) * MIN, from: [a, b], boost: useT55 ? 2 : boost ? 1 : 0 };
   GR.eggs.push(egg);
   GR.fused += 1;
   if (boost) GR.boosts += 1;
+  if (useT55) GR.gu.b55 += 1;
   try {
     await save(["gaudi", "grow"], boost ? -GROW_BOOST_PRICE : 0);
   } catch (e) {
@@ -413,6 +468,7 @@ async function doFuse() {
   questEvent(STU, "grow_fuse");
   fusePick = [null, null];
   $("boostChk").checked = false;
+  $("t55Chk").checked = false;
   renderAll();
   openGr(`<div class="gr-reveal ${beast ? "gr-reveal--beast" : "gr-reveal--normal"}">
       <div class="w-32 mx-auto gr-pop">${eggSvg(beast)}</div>
@@ -450,19 +506,20 @@ function fmtLeft(ms) {
 }
 function renderEggs() {
   const now = Date.now();
+  const hatchN = ticketLeft("hatch");
   $("eggList").innerHTML = GR.eggs.map(e => {
     const total = e.end - e.t0, done = Math.min(1, Math.max(0, (now - e.t0) / Math.max(1, total)));
     const ready = e.end <= now;
     return `<div class="gr-egg-card ${e.beast ? "is-beast" : ""}" data-k="${e.k}">
       ${eggSvg(e.beast, ready)}
       <div class="flex-1 min-w-0">
-        <p class="k-display text-xl">${e.beast ? "神獸蛋" : "普通蛋"}</p>
+        <p class="k-display text-xl">${e.gift === "b4" ? "四大神獸蛋" : e.gift === "b12" ? "十二星座神獸蛋" : e.beast ? "神獸蛋" : "普通蛋"}</p>
         <p class="text-sm font-bold opacity-80 jsLeft">${ready ? "可以孵化了！" : "還要 " + fmtLeft(e.end - now)}</p>
         <div class="gr-bar mt-2"><div class="jsBar" style="width:${Math.round(done * 100)}%"></div></div>
         <div class="flex flex-wrap gap-2 mt-3">
           ${ready
             ? `<button onclick="hatch('${e.k}')" class="k-btn k-btn--yellow px-5 py-2">孵化！</button>`
-            : `<button onclick="speedUp('${e.k}')" class="k-btn k-btn--sm bg-white">加速器 −${GROW_SPEED.min} 分（${GROW_SPEED.price} 金幣）</button>`}
+            : `<button onclick="speedUp('${e.k}')" class="k-btn k-btn--sm bg-white">加速器 −${GROW_SPEED.min} 分（${GROW_SPEED.price} 金幣）</button>${hatchN ? `<button onclick="useHatchTicket('${e.k}')" class="k-btn k-btn--sm k-btn--yellow">⏰ 孵化完成券（還有 ${hatchN} 張）</button>` : ""}`}
         </div>
       </div>
     </div>`;
@@ -496,6 +553,22 @@ async function speedUp(k) {
   catch (err) { reportError("存檔", err); e.end += GROW_SPEED.min * MIN; GR.speeds -= 1; }
   BUSY = false;
   renderAll();
+}
+// 聖誕禮物盒的「孵化完成券」：這顆蛋馬上可以孵化
+async function useHatchTicket(k) {
+  if (BUSY) return;
+  BUSY = true;
+  await refetch();
+  const e = GR.eggs.find(x => x.k === k);
+  if (!e || e.end <= Date.now() || ticketLeft("hatch") <= 0) { BUSY = false; renderAll(); return; }
+  const old = e.end;
+  e.end = Date.now();
+  GR.gu.hatch += 1;
+  try { await save(["grow"]); }
+  catch (err) { reportError("存檔", err); e.end = old; GR.gu.hatch -= 1; BUSY = false; renderAll(); return; }
+  BUSY = false;
+  renderAll();
+  hatch(k);
 }
 async function hatch(k) {
   if (BUSY) return;
@@ -608,6 +681,7 @@ const HELP_PAGES = () => {
       <ul class="list-disc pl-6 space-y-1">
         <li><b>加速器</b>：${GROW_SPEED.price} 金幣，孵化時間縮短 ${GROW_SPEED.min} 分鐘，可以用很多次。</li>
         <li><b>機率提升器</b>：${GROW_BOOST_PRICE} 金幣，融合時勾選，神獸蛋的機率從 ${Math.round(GROW_RATE.beast * 100)}% 變成 ${Math.round(GROW_BOOST_BEAST * 100)}%。每次融合只能用 1 個。</li>
+        <li><b>聖誕禮物盒的道具券</b>：孵化完成券（孵蛋室的蛋馬上孵好）、夥伴直升券（點夥伴，不用答題直接 +1）、神獸蛋 55% 券（融合時勾選，不能和提升器一起用）。</li>
       </ul>` },
     { t: "④ 新夥伴有多強？", h: `
       <table class="gr-odds w-full text-sm font-bold"><tr><th>種類</th><th>攻擊</th><th>愛心</th><th>倒下時</th></tr>

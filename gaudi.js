@@ -79,7 +79,8 @@ function ensureGaudi(s) {
   Object.keys(g.caught).forEach(id => { if (g.caught[id] > 0) g.everCaught[id] = true; });
   g.starterGiven = !!g.starterGiven;
   g.cleared = !!g.cleared;
-  g.heroSkin = [1, 2, 3].includes(Number(g.heroSkin)) ? Number(g.heroSkin) : 1;
+  g.heroSkin = [1, 2, 3, 4].includes(Number(g.heroSkin)) ? Number(g.heroSkin) : 1;
+  if (!g.xs || typeof g.xs !== "object" || Array.isArray(g.xs)) g.xs = {};   // 聖誕造型穿著哪些
   if (!g.boss || typeof g.boss !== "object") g.boss = {};
   if (!g.boss.cleared || typeof g.boss.cleared !== "object") g.boss.cleared = {};
   g.boss.hellWins = Number(g.boss.hellWins) || 0;
@@ -99,7 +100,7 @@ function ensureCampus(s) {
 }
 
 // PvP 得到的高第服裝（存在 pvp 欄位）
-const skinUnlocked = lv => lv === 1 || !!(stu && stu.pvp && Number(stu.pvp["sk" + lv]));
+const skinUnlocked = lv => lv === 1 || (lv === 4 ? xmasOwned(stu).includes("gHero") : !!(stu && stu.pvp && Number(stu.pvp["sk" + lv])));
 
 async function save(coinDelta = 0) {
   try {
@@ -179,7 +180,16 @@ window.onPageReady = async () => {
   G = ensureGaudi(stu);
   if (HAS_GROW) setPartnerLv(G.lv);
   S = CAMPUS ? ensureCampus(stu) : G;
+  // 聖誕禮物盒得到的薰香、高級書包、特殊角色收進來
+  if (typeof giftClaimGaudi === "function" && giftClaimGaudi(stu)) await save();
+  setXmasWear(stu);
   setHeroSkin(skinUnlocked(G.heroSkin) ? G.heroSkin : 1);
+  window.addEventListener("giftchange", async () => {
+    if (giftClaimGaudi(stu)) await save();
+    setXmasWear(stu);
+    setHeroSkin(skinUnlocked(G.heroSkin) ? G.heroSkin : 1);
+    renderAll();
+  });
   refreshResting();
   $("viewGame").classList.remove("hidden");
   $("gStuId").textContent = stu.id;
@@ -580,19 +590,39 @@ function openMonInfo(id) {
       ${HAS_GROW ? row("等級", lvNow ? `+${lvNow}（攻擊多 ${Math.round(lvNow * GROW_LV_BONUS * 100)}%）` : `+0・到〈夥伴的成長〉答題可以升等`) : ""}
       ${row("狀態", status)}
       ${id === HERO.id ? row("服裝", skinPicker()) : ""}
+      ${XMAS_SKIN_IDS.includes(id) && xmasOwned(stu).includes(id) ? row("造型", xmasPicker(id)) : ""}
     </div>`;
   $("modalMonInfo").classList.remove("hidden");
 }
 
 /* ---------- 高第的服裝（PvP 獎勵，只換樣子） ---------- */
 function skinPicker() {
-  return `<div class="grid grid-cols-3 gap-2">${HERO_SKINS.map(x => {
+  return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${HERO_SKINS.map(x => {
     const ok = skinUnlocked(x.lv), on = HERO_SKIN === x.lv;
     return `<button ${ok ? `onclick="wearSkin(${x.lv})"` : "disabled"} class="rounded-xl border-[3px] p-1 ${on ? "border-[#1E2A33] bg-[#FFC83D]" : "border-[#DCE7F2] bg-white"} ${ok ? "" : "opacity-50"}">
       <div class="k-mon-img"><img src="${heroSkinImg(x.lv)}" alt="" class="${ok ? "" : "grayscale"}"/></div>
       <div class="text-[11px] font-black mt-0.5">${x.name}${on ? "・穿著" : ok ? "" : "・🔒"}</div></button>`;
   }).join("")}</div>
-  <div class="text-[11px] font-bold text-[#5B6B78] mt-1">服裝只會改變樣子，攻擊和招式都一樣。中級：PvP 公平競技累積贏 5 場；高級：公平競技連贏 5 場。</div>`;
+  <div class="text-[11px] font-bold text-[#5B6B78] mt-1">服裝只會改變樣子，攻擊和招式都一樣。中級：PvP 公平競技累積贏 5 場；高級：公平競技連贏 5 場；聖誕：聖誕禮物盒。</div>`;
+}
+/* ---------- 聖誕造型（聖誕禮物盒得到，只換樣子） ---------- */
+function xmasPicker(id) {
+  const on = !!XMAS_WEAR[id];
+  const btn = (wear, img, name) => `<button onclick="wearXmas('${id}', ${wear ? 1 : 0})" class="rounded-xl border-[3px] p-1 ${on === wear ? "border-[#1E2A33] bg-[#FFC83D]" : "border-[#DCE7F2] bg-white"}">
+      <div class="k-mon-img"><img src="${img}" alt=""/></div>
+      <div class="text-[11px] font-black mt-0.5">${name}${on === wear ? "・穿著" : ""}</div></button>`;
+  const plain = monsterImg(id, 0);   // 傳 0：不套用聖誕造型
+  return `<div class="grid grid-cols-2 gap-2" style="max-width:220px">${btn(false, plain, "原本")}${btn(true, "images/xmas/" + id + ".jpg", "聖誕")}</div>
+  <div class="text-[11px] font-bold text-[#5B6B78] mt-1">造型只會改變樣子，攻擊和招式都一樣。</div>`;
+}
+async function wearXmas(id, on) {
+  if (!xmasOwned(stu).includes(id) || !everOwned(id)) return;
+  if (on) G.xs[id] = 1; else delete G.xs[id];
+  setXmasWear(stu);
+  await save();
+  openMonInfo(id);
+  renderAll();
+  if ($("gPaneTeam") && !$("gPaneTeam").classList.contains("hidden")) renderDex();
 }
 async function wearSkin(lv) {
   if (!skinUnlocked(lv) || !G.beaten[HERO.id]) return;
@@ -643,7 +673,7 @@ function renderBuilding() {
 /* ================= 我的夥伴 ================= */
 function memorialHtml() {
   const pv = stu.pvp || {};
-  const skins = [2, 3].filter(lv => skinUnlocked(lv)).map(lv => HERO_SKINS[lv - 1].name);
+  const skins = [2, 3, 4].filter(lv => skinUnlocked(lv)).map(lv => HERO_SKINS[lv - 1].name);
   const heroNote = G.beaten[HERO.id]
     ? `打敗地獄級高第 ${HERO_NEED} 次得到。${skins.length ? `點牠可以換服裝（已經有：${skins.join("、")}）。` : "PvP 公平競技累積贏 5 場、連贏 5 場，可以得到新服裝！"}`
     : `打敗「高第‧地獄」${HERO_NEED} 次就能得到（現在 ${Math.min(G.boss.hellWins, HERO_NEED)} / ${HERO_NEED} 次）。${skins.length ? `你已經在 PvP 得到高第的${skins.join("、")}服裝，得到高第後就能換上！` : ""}`;

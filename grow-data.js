@@ -7,6 +7,7 @@ const GROW_LV_BONUS = 0.05;                // 每升 1 級，攻擊 +5%
 const GROW_NEED = [2, 3, 5];               // +0→+1、+1→+2、+2→+3 要連續答對幾題
 const GROW_RATE = { pair: 0.65, rand: 0.30, beast: 0.05 };   // 融合結果的機率
 const GROW_BOOST_BEAST = 0.25;             // 用了機率提升器，神獸的機率
+const GROW_TICKET_BEAST = 0.55;            // 用了聖誕禮物盒的「神獸蛋 55% 券」，神獸的機率（不能和提升器一起用）
 const GROW_EGG_MIN = { normal: 20, beast: 180 };             // 孵化時間（分鐘）
 const GROW_SPEED = { price: 20, min: 10 }; // 加速器：20 金幣，縮短 10 分鐘
 const GROW_BOOST_PRICE = 150;              // 機率提升器：150 金幣（每次融合最多用 1 個）
@@ -115,8 +116,9 @@ function growPairId(a, b) {
   return GROW_PAIR_LIST[idx][0];
 }
 // 融合結果的機率（boost：有沒有用機率提升器）
+// boost：false＝平常、true＝機率提升器、"t55"＝神獸蛋 55% 券
 function growRates(boost) {
-  const beast = boost ? GROW_BOOST_BEAST : GROW_RATE.beast;
+  const beast = boost === "t55" ? GROW_TICKET_BEAST : boost ? GROW_BOOST_BEAST : GROW_RATE.beast;
   const rest = 1 - beast, base = GROW_RATE.pair + GROW_RATE.rand;
   return { beast, pair: rest * GROW_RATE.pair / base, rand: rest * GROW_RATE.rand / base };
 }
