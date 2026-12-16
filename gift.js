@@ -91,6 +91,7 @@ async function giftOpenBox(stu, idx) {
   idx = Number(idx);
   if (!(idx >= 0 && idx < GIFT_BOXES)) throw new Error("盒子編號不對");
   const apply = (doc) => {
+    if (typeof sessKicked === "function" && sessKicked(stu.id, doc)) return { err: "kicked" };
     const g = giftFresh(doc.gift, doc.wq);
     if (!g.w) return { err: "活動還沒開始喔！" };
     if (g.op[idx]) return { err: "這個盒子已經開過了，請選別的盒子。" };
@@ -141,6 +142,7 @@ async function giftOpenBox(stu, idx) {
     if (!r.err) { d.gift = r.g; if (r.coins) d.coins = (Number(d.coins) || 0) + r.coins; saveLocalStore(store); }
     r.wq = d.wq;
   }
+  if (r.err === "kicked") { handleGuard("kicked"); return { err: KICKED_MSG }; }
   if (r.err) return r;
   stu.gift = r.g;
   if (r.wq) stu.wq = r.wq;
@@ -152,6 +154,7 @@ async function giftOpenBox(stu, idx) {
 // 選特殊角色或聖誕造型
 async function giftChoose(stu, pendKey, id) {
   const apply = (doc) => {
+    if (typeof sessKicked === "function" && sessKicked(stu.id, doc)) return { err: "kicked" };
     const g = giftNorm(doc.gift);
     const i = g.inv.pend.findIndex(p => p.k === pendKey);
     if (i < 0) return { err: "這張兌換券已經用過了。" };
@@ -185,6 +188,7 @@ async function giftChoose(stu, pendKey, id) {
     r = apply(d);
     if (!r.err) { d.gift = r.g; saveLocalStore(store); }
   }
+  if (r.err === "kicked") { handleGuard("kicked"); return { err: KICKED_MSG }; }
   if (r.err) return r;
   stu.gift = r.g;
   giftNotify(stu);

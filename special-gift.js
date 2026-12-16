@@ -59,7 +59,7 @@ function offerSpecialGift(stu, onDone, opts = {}) {
     // 先重新讀一次最新的資料，避免蓋掉在別的分頁剛玩的進度
     if (opts.refetch !== false) try {
       const fresh = await fetchStudent(stu.id);
-      if (fresh) { stu.gaudi = fresh.gaudi; stu.campus = fresh.campus; }
+      if (fresh) adoptFields(stu, fresh, ["gaudi", "campus"]);
     } catch (e) { /* 讀不到就用手上的資料 */ }
     const g = (stu.gaudi && typeof stu.gaudi === "object") ? stu.gaudi : (stu.gaudi = {});
     const c = (stu.campus && typeof stu.campus === "object") ? stu.campus : (stu.campus = {});

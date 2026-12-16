@@ -88,6 +88,7 @@ function normalizeStudent(raw, id) {
   if (!Array.isArray(s.recentLogs)) s.recentLogs = [];
   if (!Array.isArray(s.wrongTimes)) s.wrongTimes = [];
   s.pin = s.pin == null ? "" : String(s.pin).trim();
+  s.rev = (s.rev && typeof s.rev === "object" && !Array.isArray(s.rev)) ? Object.assign({}, s.rev) : {};
   if (s.id && typeof AVA_CACHE !== "undefined") AVA_CACHE[s.id] = s.avatar || "";
   return s;
 }
@@ -314,21 +315,115 @@ async function saveStudentProgress(studentObj, coinDelta = 0) {
   delete data.coins;
   GAME_FIELDS.forEach(f => delete data[f]); // 其他遊戲的進度不歸這裡管，不要蓋掉
   TEACHER_ONLY_FIELDS.forEach(f => delete data[f]); // 老師設定的開放範圍，學生端不能改
-  if (coinDelta) studentObj.coins = (studentObj.coins || 0) + coinDelta;
-  if (isCloudMode) {
-    if (coinDelta) data.coins = firebase.firestore.FieldValue.increment(coinDelta);
-    await withTimeout(db.collection(COLLECTION_NAME).doc(studentObj.id).update(data));
-  } else {
-    const store = getLocalStore();
-    if (!store[studentObj.id]) throw { code: "not-found-account", message: "帳號已被刪除" };
-    Object.assign(store[studentObj.id], data);
-    if (coinDelta) store[studentObj.id].coins = (store[studentObj.id].coins || 0) + coinDelta;
-    saveLocalStore(store);
-  }
+  GUARD_FIELDS.forEach(f => delete data[f]);  // 版本號、登入代碼由存檔檢查自己管
+  await guardedWrite(studentObj, ["main"], data, coinDelta);
 }
 
 // 每個遊戲各自存在學生資料裡的一個欄位（例如高第遊戲存在 gaudi）
 const GAME_FIELDS = ["gaudi", "dress", "food", "pvp", "campus", "power", "grow", "detective", "wq", "avatar", "gift"];
+const GUARD_FIELDS = ["rev", "sess"];
+
+/* ---------- 防止舊資料蓋掉新資料＋只能在一個地方登入 ----------
+   rev：每一格遊戲資料的版本號（main = 盲盒店那些放在最外層的資料）。每次存檔 +1。
+     存檔前先讀最新的版本號，和「這個頁面讀進來時」的版本號比較；不一樣代表別的分頁或裝置改過，
+     這次就不存，請學生重新整理（不會再用舊資料把新孵的神獸、新升的等級蓋掉）。
+   sess：最後一次登入的代碼。學生在別的地方登入，代碼就換了，舊裝置存檔或切回畫面時會被登出。
+     測試帳號不限制登入地點。 */
+const SESS_KEY = "kz_sess";
+function mySess() { try { return sessionStorage.getItem(SESS_KEY) || ""; } catch (e) { return ""; } }
+function setMySess(t) { try { if (t) sessionStorage.setItem(SESS_KEY, t); else sessionStorage.removeItem(SESS_KEY); } catch (e) {} }
+const sessKicked = (id, d) => !!d && !isTestAccount(id) && !!d.sess && d.sess !== mySess();
+const revOf = (o, f) => Number(o && o.rev && o.rev[f]) || 0;
+// 換用剛從資料庫讀到的某幾格資料時，版本號也要一起換
+function adoptFields(stu, fresh, fields) {
+  if (!stu.rev) stu.rev = {};
+  fields.forEach(f => { stu[f] = fresh[f]; stu.rev[f] = revOf(fresh, f); });
+}
+const KICKED_MSG = "你的帳號已經在其他地方登入，這裡已經自動登出。\n\n如果不是你本人登入的，請告訴老師。";
+const STALE_MSG = "你的遊戲資料在別的分頁或裝置更新過了，這一步沒有存檔。\n\n按「確定」後會重新整理，讀取最新的資料，請再做一次剛剛的動作。";
+let GUARD_STOP = "";
+function guardError(code) { const e = new Error(code === "kicked" ? KICKED_MSG : STALE_MSG); e.code = code; return e; }
+function handleGuard(code) {
+  if (GUARD_STOP) return;
+  GUARD_STOP = code;
+  alert(code === "kicked" ? KICKED_MSG : STALE_MSG);
+  if (code === "kicked") { clearSessionStudent(); location.href = "index.html"; }
+  else location.reload();
+}
+// 同一個頁面的存檔一個一個來，版本號才不會亂
+let SAVE_CHAIN = Promise.resolve();
+function queueSave(fn) { const p = SAVE_CHAIN.then(fn, fn); SAVE_CHAIN = p.catch(() => {}); return p; }
+async function guardedWrite(stu, revKeys, data, coinDelta = 0) {
+  if (GUARD_STOP) throw guardError(GUARD_STOP);
+  return queueSave(async () => {
+    if (!stu.rev) stu.rev = {};
+    const why = d => {
+      if (sessKicked(stu.id, d)) return "kicked";
+      return revKeys.some(f => revOf(d, f) !== (Number(stu.rev[f]) || 0)) ? "stale-data" : "";
+    };
+    const next = {};
+    revKeys.forEach(f => { next[f] = (Number(stu.rev[f]) || 0) + 1; });
+    let bad = "";
+    if (isCloudMode) {
+      const ref = db.collection(COLLECTION_NAME).doc(stu.id);
+      bad = await withTimeout(db.runTransaction(async tx => {
+        const doc = await tx.get(ref);
+        if (!doc.exists) throw { code: "not-found-account", message: "帳號已被刪除" };
+        const w = why(doc.data());
+        if (w) return w;
+        const up = Object.assign({}, data, { updatedAt: Date.now() });
+        revKeys.forEach(f => { up["rev." + f] = next[f]; });
+        if (coinDelta) up.coins = firebase.firestore.FieldValue.increment(coinDelta);
+        tx.update(ref, up);
+        return "";
+      }));
+    } else {
+      const store = getLocalStore();
+      const d = store[stu.id];
+      if (!d) throw { code: "not-found-account", message: "帳號已被刪除" };
+      bad = why(d);
+      if (!bad) {
+        Object.assign(d, data, { updatedAt: Date.now() });
+        d.rev = Object.assign({}, d.rev || {}, next);
+        if (coinDelta) d.coins = (Number(d.coins) || 0) + coinDelta;
+        saveLocalStore(store);
+      }
+    }
+    if (bad) { handleGuard(bad); throw guardError(bad); }
+    revKeys.forEach(f => { stu.rev[f] = next[f]; });
+    if (coinDelta) stu.coins = (Number(stu.coins) || 0) + coinDelta;
+  });
+}
+// 切回這個畫面時檢查：被別處登入就登出；資料在別處改過就重新整理（還沒動作前就換成新資料）
+let GUARD_STU = null;
+function watchGuard(stu) {
+  GUARD_STU = stu;
+  if (watchGuard.on) return;
+  watchGuard.on = true;
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !GUARD_STU || GUARD_STOP) return;
+    if (getSessionStudentId() !== GUARD_STU.id) return;
+    try {
+      let d;
+      if (isCloudMode) { const doc = await withTimeout(db.collection(COLLECTION_NAME).doc(GUARD_STU.id).get()); d = doc.exists ? doc.data() : null; }
+      else d = getLocalStore()[GUARD_STU.id];
+      if (!d) return;
+      if (sessKicked(GUARD_STU.id, d)) { handleGuard("kicked"); return; }
+      const mine = GUARD_STU.rev || {}, theirs = d.rev || {};
+      const keys = new Set([...Object.keys(mine), ...Object.keys(theirs)]);
+      if ([...keys].some(k => revOf(d, k) !== (Number(mine[k]) || 0))) { GUARD_STOP = "stale-data"; location.reload(); }
+    } catch (e) { /* 網路不穩就下次再檢查 */ }
+  });
+}
+// 登入：換一個新的登入代碼（測試帳號不限制）
+async function startStudentSession(stu) {
+  if (isTestAccount(stu.id)) { setMySess(""); return; }
+  const t = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  if (isCloudMode) await withTimeout(db.collection(COLLECTION_NAME).doc(stu.id).update({ sess: t }));
+  else { const st = getLocalStore(); if (st[stu.id]) { st[stu.id].sess = t; saveLocalStore(st); } }
+  setMySess(t);
+  stu.sess = t;
+}
 // 只有老師能改的欄位：gaudiOpen = 高第遊戲開放到第幾棟（0 = 不能進入，1～4 = 開放到第幾棟）
 const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "detectiveOpen", "locked", "lockedAt"];
 // dressOpen = 換裝扭蛋開放幾台扭蛋機（0 = 不能玩）
@@ -363,37 +458,14 @@ function getGaudiOpen(stu) {
 
 // 新遊戲專用：只寫入自己的那一格資料＋金幣增減，不會動到其他遊戲的進度
 async function saveGameData(studentObj, field, coinDelta = 0) {
-  const data = { [field]: studentObj[field], updatedAt: Date.now() };
-  if (coinDelta) studentObj.coins = (studentObj.coins || 0) + coinDelta;
-  if (isCloudMode) {
-    if (coinDelta) data.coins = firebase.firestore.FieldValue.increment(coinDelta);
-    await withTimeout(db.collection(COLLECTION_NAME).doc(studentObj.id).update(data));
-  } else {
-    const store = getLocalStore();
-    if (!store[studentObj.id]) throw { code: "not-found-account", message: "帳號已被刪除" };
-    store[studentObj.id][field] = data[field];
-    store[studentObj.id].updatedAt = data.updatedAt;
-    if (coinDelta) store[studentObj.id].coins = (store[studentObj.id].coins || 0) + coinDelta;
-    saveLocalStore(store);
-  }
+  await guardedWrite(studentObj, [field], { [field]: studentObj[field] }, coinDelta);
 }
 
 // 一次寫入好幾個遊戲欄位（校園的魔法探險：共用的夥伴在 gaudi、自己的紀錄在 campus）
 async function saveGameFields(studentObj, fields, coinDelta = 0) {
-  const data = { updatedAt: Date.now() };
+  const data = {};
   fields.forEach(f => { data[f] = studentObj[f]; });
-  if (coinDelta) studentObj.coins = (studentObj.coins || 0) + coinDelta;
-  if (isCloudMode) {
-    if (coinDelta) data.coins = firebase.firestore.FieldValue.increment(coinDelta);
-    await withTimeout(db.collection(COLLECTION_NAME).doc(studentObj.id).update(data));
-  } else {
-    const store = getLocalStore();
-    if (!store[studentObj.id]) throw { code: "not-found-account", message: "帳號已被刪除" };
-    fields.forEach(f => { store[studentObj.id][f] = data[f]; });
-    store[studentObj.id].updatedAt = data.updatedAt;
-    if (coinDelta) store[studentObj.id].coins = (store[studentObj.id].coins || 0) + coinDelta;
-    saveLocalStore(store);
-  }
+  await guardedWrite(studentObj, fields, data, coinDelta);
 }
 
 // 校園的魔法探險、PvP 競技場：老師在教師端一位一位（或勾選多位）設定開放（campusOpen、pvpOpen：1 = 開放）
@@ -406,12 +478,22 @@ const isDetectiveOpen = stu => (Number(stu && stu.detectiveOpen) || 0) > 0;   //
 // 教師端專用：只更新指定欄位（例如姓名、密碼），不會用舊資料蓋掉學生最新的作答進度
 async function saveStudentFields(studentId, fields) {
   const data = Object.assign({}, fields, { updatedAt: Date.now() });
+  // 老師改了學生的遊戲資料：版本號 +1，學生開著的舊頁面就不會把老師的修改蓋掉
+  const touched = new Set();
+  Object.keys(fields).forEach(k => {
+    const top = k.split(".")[0];
+    if (GAME_FIELDS.includes(top)) touched.add(top);
+    else if (!TEACHER_ONLY_FIELDS.includes(top) && !GUARD_FIELDS.includes(top) && !["name", "pin", "updatedAt", "noticeSeen"].includes(top)) touched.add("main");
+  });
   if (isCloudMode) {
+    touched.forEach(f => { data["rev." + f] = firebase.firestore.FieldValue.increment(1); });
     await withTimeout(db.collection(COLLECTION_NAME).doc(studentId).update(data));
   } else {
     const store = getLocalStore();
     if (!store[studentId]) throw { code: "not-found-account", message: "帳號不存在" };
     Object.assign(store[studentId], data);
+    const r = store[studentId].rev = Object.assign({}, store[studentId].rev || {});
+    touched.forEach(f => { r[f] = (Number(r[f]) || 0) + 1; });
     saveLocalStore(store);
   }
 }
@@ -466,6 +548,7 @@ async function fetchAllStudents() {
 
 // 遇到雲端錯誤時統一顯示原因
 function reportError(action, e) {
+  if (e && (e.code === "kicked" || e.code === "stale-data")) return;   // 已經跳過提示了
   console.error(action + " 失敗：", e);
   alert(`${action}失敗！\n\n${explainFirebaseError(e)}`);
 }
@@ -878,7 +961,7 @@ function getSessionStudentId() {
   try { return sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) { return ""; }
 }
 function clearSessionStudent() {
-  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESS_KEY); } catch (e) {}
 }
 
 // 遊戲頁面用：取得目前登入的學生；沒有登入就回到首頁
@@ -910,6 +993,13 @@ async function loadSessionStudentOrRedirect() {
       location.href = "index.html";
       return null;
     }
+    if (sessKicked(stu.id, stu)) {
+      clearSessionStudent();
+      alert(KICKED_MSG);
+      location.href = "index.html";
+      return null;
+    }
+    watchGuard(stu);
     startPlayHoursWatch(stu);
     setTimeout(() => mountAvatar(stu), 0);
     return stu;

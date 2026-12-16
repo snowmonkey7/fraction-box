@@ -51,7 +51,7 @@ async function refetch() {
     const fresh = await fetchStudent(STU.id);
     if (fresh) {
       STU.coins = fresh.coins;
-      STU.gaudi = fresh.gaudi; STU.grow = fresh.grow; STU.gift = fresh.gift;
+      adoptFields(STU, fresh, ["gaudi", "grow"]); STU.gift = fresh.gift;
       G = normGaudi(STU); GR = normGrow(STU);
       claimGifts();
       setPartnerLv(G.lv);
