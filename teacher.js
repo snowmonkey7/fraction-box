@@ -1182,7 +1182,7 @@ function renderGrowTeacher(list) {
     const a = Number(g.ans) || 0, c = Number(g.cor) || 0, tries = Number(g.tries) || 0, up = Number(g.ups) || 0;
     const max3 = Object.keys(lv).filter(id => Number(lv[id]) >= 3 && ((Number(caught[id]) || 0) > 0 || (ga.beaten || {})[id])).length;
     const dex = GROW_MONS.filter(m => ever[m.id]).length;
-    const bst = GROW_MONS.filter(m => m.kind === "beast" && (Number(caught[m.id]) || 0) > 0).map(m => m.name);
+    const bst = GROW_MONS.filter(m => m.kind === "beast" && (Number(caught[m.id]) || 0) > 0).map(m => { const st = Math.floor(Number(caught[m.id]) || 0) - 1; return st > 0 ? `${m.name}✦${st}` : m.name; });
     if (!isTest) { if (a || (Number(g.fused) || 0)) players += 1; ans += a; cor += c; ups += up; beasts += Number(g.beasts) || 0; }
     return `<tr class="hover:bg-slate-50 ${open ? "" : "bg-slate-50/60"}">
       <td class="py-2.5 px-3"><input type="checkbox" class="grChk w-4 h-4" value="${escapeHtml(s.id)}" /></td>

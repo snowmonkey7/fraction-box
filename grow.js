@@ -54,7 +54,7 @@ async function refetch() {
       adoptFields(STU, fresh, ["gaudi", "grow"]); STU.gift = fresh.gift;
       G = normGaudi(STU); GR = normGrow(STU);
       claimGifts();
-      setPartnerLv(G.lv);
+      setPartnerLv(G.lv, G.caught);
     }
   } catch (e) { /* 讀不到就用手上的 */ }
 }
@@ -104,7 +104,7 @@ window.onPageReady = async () => {
   G = normGaudi(STU);
   GR = normGrow(STU);
   if (claimGifts()) { try { await save(["gaudi", "grow"]); } catch (e) { reportError("存檔", e); } }
-  setPartnerLv(G.lv);
+  setPartnerLv(G.lv, G.caught);
   window.addEventListener("giftchange", async () => {
     if (claimGifts()) { try { await save(["gaudi", "grow"]); } catch (e) { reportError("存檔", e); } }
     renderAll();
@@ -209,7 +209,7 @@ async function useUpTicket(id) {
   try { await save(["gaudi", "grow"]); }
   catch (e) { reportError("存檔", e); BUSY = false; await refetch(); renderAll(); return; }
   BUSY = false;
-  setPartnerLv(G.lv);
+  setPartnerLv(G.lv, G.caught);
   renderAll();
   const m = MON(id);
   openGr(`<div class="text-center"><div class="w-32 mx-auto gr-pop">${monThumb(id)}</div>
@@ -594,13 +594,14 @@ function showHatch(id, beast, first) {
     ? `<div class="gr-beast-frame w-56 sm:w-64 mx-auto gr-pop"><img src="${monsterImg(id)}" alt="${m.name}"/></div>`
     : `<div class="w-48 mx-auto gr-pop">${monThumb(id)}</div>`;
   openGr(`<div class="gr-reveal ${beast ? "gr-reveal--beast" : "gr-reveal--normal"}">
-      <p class="k-display text-lg ${beast ? "text-[#FFD86B]" : "text-[#2E7D5B]"}">${beast ? "✦ 神獸降臨 ✦" : first ? "新夥伴誕生！" : "又孵出一隻！"}</p>
+      <p class="k-display text-lg ${beast ? "text-[#FFD86B]" : "text-[#2E7D5B]"}">${beast ? (first ? "✦ 神獸降臨 ✦" : "✦ 神獸升星 ✦") : first ? "新夥伴誕生！" : "又孵出一隻！"}</p>
       <div class="mt-3">${pic}</div>
-      <h3 class="k-display text-4xl mt-4">${m.name}</h3>
+      <h3 class="k-display text-4xl mt-4">${m.name}${beast && starOf(id) ? ` <span class="text-2xl text-[#FFD86B]">✦${starOf(id)}</span>` : ""}</h3>
+      ${beast && !first ? `<p class="font-black mt-1 text-[#FFD86B]">又得到一隻 ${m.name}！星等升到 ✦${starOf(id)}，攻擊 +${GROW_STAR_ATK}</p>` : ""}
       <p class="font-bold mt-1">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心</p>
       ${sk ? `<p class="font-bold mt-2 text-sm">招式「${sk.name}」：${sk.desc}</p>` : ""}
     </div>
-    <p class="text-sm font-bold text-[#5B6B78] mt-3">牠已經加入你的夥伴，在高第的魔法建築、校園的魔法探險和 PvP 都能出戰。${beast ? `神獸倒下時會休息 ${GROW_REST_HOURS} 小時，不會消失。` : "融合夥伴倒下就會消失，不過可以再融合得到。"}</p>
+    <p class="text-sm font-bold text-[#5B6B78] mt-3">牠已經加入你的夥伴，在高第的魔法建築、校園的魔法探險和 PvP 都能出戰。${beast ? `神獸倒下時會休息 ${GROW_REST_HOURS} 小時，不會消失；重複得到同一隻神獸，星等 +1（攻擊 +${GROW_STAR_ATK}，沒有上限）。` : "融合夥伴倒下就會消失，不過可以再融合得到。"}</p>
     <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">太棒了！</button>`);
 }
 
@@ -628,8 +629,9 @@ function dexInfo(id) {
   const m = MON(id), sk = SKILLS[m.skill], beast = isBeastId(id), n = countOf(id);
   openGr(`<div class="text-center">
       ${beast ? `<div class="gr-beast-frame w-52 mx-auto"><img src="${monsterImg(id)}" alt=""/></div>` : `<div class="w-44 mx-auto">${monThumb(id)}</div>`}
-      <h3 class="k-display text-3xl mt-3">${m.name}${lvOf(id) ? ` <span class="k-chip k-chip--yellow align-middle">+${lvOf(id)}</span>` : ""}</h3>
-      <p class="font-bold text-[#5B6B78]">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心・現在有 ${n} 隻</p>
+      <h3 class="k-display text-3xl mt-3">${m.name}${lvOf(id) ? ` <span class="k-chip k-chip--yellow align-middle">+${lvOf(id)}</span>` : ""}${beast && starOf(id) ? ` <span class="k-chip align-middle" style="background:#7A4FD0;color:#fff">✦${starOf(id)}</span>` : ""}</h3>
+      <p class="font-bold text-[#5B6B78]">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心・${beast ? (n ? `星等 ✦${starOf(id)}` : "還沒有") : `現在有 ${n} 隻`}</p>
+      ${beast ? `<p class="text-xs font-bold text-[#7A4FD0] mt-1">重複得到同一隻神獸：星等 +1、攻擊 +${GROW_STAR_ATK}（沒有上限）</p>` : ""}
       ${sk ? `<div class="gr-note text-left mt-3"><b>招式「${sk.name}」</b><br/>${sk.desc}（每場戰鬥可以用一次）</div>` : ""}
       <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">關閉</button></div>`);
 }
@@ -690,6 +692,7 @@ const HELP_PAGES = () => {
       <ul class="list-disc pl-6 mt-2 space-y-1">
         <li>每隻融合夥伴和神獸都有自己的招式，神獸的招式特別厲害。</li>
         <li>新夥伴也可以升等到 +3，變得更強。</li>
+        <li><b>神獸星等</b>：重複得到同一隻神獸，牠的星等 +1（✦1、✦2…），每 1 星攻擊 +${GROW_STAR_ATK}，沒有上限。星等和升等（+1～+3）是分開算的。PvP 公平競技不算等級和星等。</li>
         <li>「融合圖鑑」會記錄你得到過的夥伴，收集看看吧！</li>
       </ul>` }
   ];

@@ -120,9 +120,12 @@ const tierOf = bId => {
 };
 // 夥伴的攻擊力：建築星等越高越強；稀有、傳說再加成；守護精靈比同棟怪獸強
 // lvMap：這位同學的夥伴等級（不傳就用自己的 PARTNER_LV）；每升 1 級攻擊 +5%
-function attackOf(id, lvMap) {
+// starMap：這位同學的夥伴數量（算神獸星等，每星攻擊 +2）；有傳 lvMap 卻沒傳 starMap，就不算星等（PvP 公平競技）
+function attackOf(id, lvMap, starMap) {
   const base = baseAttackOf(id);
-  return HAS_GROW ? lvBoost(base, lvOf(id, lvMap)) : base;
+  if (!HAS_GROW) return base;
+  const st = starMap !== undefined ? starMap : (lvMap === undefined ? undefined : {});
+  return starBoost(lvBoost(base, lvOf(id, lvMap)), starOf(id, st));
 }
 function baseAttackOf(id) {
   if (HAS_GROW && isGrowId(id)) return isBeastId(id) ? GROW_ATK.beast : GROW_ATK.fuse;

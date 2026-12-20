@@ -178,7 +178,7 @@ window.onPageReady = async () => {
     return;
   }
   G = ensureGaudi(stu);
-  if (HAS_GROW) setPartnerLv(G.lv);
+  if (HAS_GROW) setPartnerLv(G.lv, G.caught);
   S = CAMPUS ? ensureCampus(stu) : G;
   // 聖誕禮物盒得到的薰香、高級書包、特殊角色收進來
   if (typeof giftClaimGaudi === "function" && giftClaimGaudi(stu)) await save();
@@ -545,7 +545,8 @@ function monCard(id) {
   let sub = "";
   if (seen && !isGuardian(id)) sub = n > 0 ? heartsHtml(id, true) : `<span class="text-[11px] font-bold text-[#8C9AA6]">都消失了</span>`;
   if (seen && isGuardian(id)) sub = isResting(id) ? `<span class="text-[11px] font-bold text-[#C23A26]">休息中</span>` : heartsHtml(id, true);
-  const cnt = !isGuardian(id) && n > 1 ? `<span class="k-toy-count">×${n}</span>` : "";
+  const cnt = HAS_GROW && isBeastId(id) ? (starOf(id) ? `<span class="k-toy-count" style="background:#7A4FD0;color:#fff">✦${starOf(id)}</span>` : "")
+    : !isGuardian(id) && n > 1 ? `<span class="k-toy-count">×${n}</span>` : "";
   const tag = seen ? "button" : "div";
   return `
     <${tag} class="text-center block w-full ${seen ? "k-mon-card" : ""}" ${seen ? `onclick="openMonInfo('${id}')" aria-label="看${m.name}的資料"` : ""}>
@@ -569,6 +570,7 @@ function openMonInfo(id) {
   const kind = m.hero ? "紀念夥伴" : guard ? "守護精靈" : grow ? (m.kind === "beast" ? "神獸" : "融合夥伴") : `${RARITY[m.rarity].name}怪獸`;
   const kindColor = m.hero ? "#E8513F" : guard ? "#E0A21B" : grow ? (m.kind === "beast" ? "#B8860B" : "#2E9E6A") : RARITY_COLOR[m.rarity];
   const lvNow = HAS_GROW ? lvOf(id) : 0;
+  const beastMon = HAS_GROW && isBeastId(id), starNow = beastMon ? starOf(id) : 0;
   let status;
   if (n === 0) status = `<span class="text-[#8C9AA6]">${grow ? "已經沒有了" : `都消失了，再去${b.name}探索就有機會遇到`}</span>`;
   else if (isResting(id)) status = `<span class="text-[#C23A26]">${restText(id)}</span>`;
@@ -579,14 +581,14 @@ function openMonInfo(id) {
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-16 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
   $("monInfoBody").innerHTML = `
     <div class="k-mon-img mon-zoom border-[3px] border-[#1E2A33] mx-auto" style="width:min(260px,70vw)"><img src="${monsterImg(id)}" alt="${m.name}"/></div>
-    <h3 class="k-display text-3xl mt-3">${m.name}${lvNow ? ` <span class="k-chip k-chip--yellow align-middle">+${lvNow}</span>` : ""}</h3>
+    <h3 class="k-display text-3xl mt-3">${m.name}${lvNow ? ` <span class="k-chip k-chip--yellow align-middle">+${lvNow}</span>` : ""}${starNow ? ` <span class="k-chip align-middle" style="background:#7A4FD0;color:#fff">✦${starNow}</span>` : ""}</h3>
     <div class="mt-1"><span class="k-chip" style="background:${kindColor};color:#fff">${kind}</span>
       <span class="k-chip">${b.name}${b.tier ? " " + "★".repeat(b.tier) : ""}</span></div>
     <div class="text-left mt-4">
       ${row("血量", n ? `${heartsHtml(id)} <span class="ml-1">${heartsLeft(id)} / ${maxHeartsOf(id)} 顆愛心</span>` : `<span class="text-[#8C9AA6]">滿血時有 ${maxHeartsOf(id)} 顆愛心</span>`)}
       ${row("攻擊", `每答對一題攻擊 <b>${attackOf(id)}</b> 點`)}
       ${row("招式", skill)}
-      ${!guard ? row("數量", `${n} 隻`) : ""}
+      ${beastMon ? row("星等", `<b>✦ ${starNow} 星</b>${starNow ? `（攻擊多 ${starNow * GROW_STAR_ATK} 點）` : ""}<div class="text-xs text-[#5B6B78] mt-0.5">神獸不會消失；重複得到同一隻神獸，星等 +1、攻擊 +${GROW_STAR_ATK}，沒有上限。</div>`) : !guard ? row("數量", `${n} 隻`) : ""}
       ${HAS_GROW ? row("等級", lvNow ? `+${lvNow}（攻擊多 ${Math.round(lvNow * GROW_LV_BONUS * 100)}%）` : `+0・到〈夥伴的成長〉答題可以升等`) : ""}
       ${row("狀態", status)}
       ${id === HERO.id ? row("服裝", skinPicker()) : ""}
@@ -727,7 +729,7 @@ function kindName(id) {
   return RARITY[m.rarity].name;
 }
 function memberLabel(id) {
-  const lv = HAS_GROW ? lvTag(id) : "";
+  const lv = HAS_GROW ? [lvTag(id), starTag(id)].filter(Boolean).join(" ") : "";
   return `${kindName(id)}${lv ? " " + lv : ""}・攻擊 ${attackOf(id)}`;
 }
 
@@ -767,7 +769,7 @@ function renderTeamPick() {
       <button ${ok ? `onclick="toggleTeam('${id}')"` : "disabled"} class="relative text-center rounded-2xl p-1.5 border-[3px] ${idx >= 0 ? "border-[#1E2A33] bg-[#FFC83D]" : "border-transparent"} ${ok ? "" : "opacity-40"}">
         ${idx >= 0 ? `<span class="absolute -top-1 -left-1 z-10 k-chip k-chip--yellow">${idx === 0 ? "前" : "後"}</span>` : ""}
         <div class="k-mon-img border-[2.5px] border-[#1E2A33] ${HAS_GROW && isBeastId(id) ? "is-beast" : ""}"><img src="${monsterImg(id)}" alt="" /></div>
-        <div class="text-sm font-bold mt-1 leading-tight">${MON(id).name}${!isGuardian(id) && countOf(id) > 1 ? " ×" + countOf(id) : ""}</div>
+        <div class="text-sm font-bold mt-1 leading-tight">${MON(id).name}${!isGuardian(id) && !(HAS_GROW && isBeastId(id)) && countOf(id) > 1 ? " ×" + countOf(id) : ""}</div>
         <div class="leading-none">${ok ? heartsHtml(id, true) : ""}</div>
         <div class="text-[11px] font-bold text-[#5B6B78] leading-tight">${ok ? memberLabel(id) : restText(id)}</div>
         ${ok && MON(id).skill && SKILLS[MON(id).skill] ? `<div class="text-[10px] font-bold text-[#8A63D2] leading-tight">${SKILLS[MON(id).skill].name}</div>` : ""}

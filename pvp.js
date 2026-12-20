@@ -24,13 +24,18 @@ const PVP_NEED = ["g9", "g8", "g7"];   // 要先打完巴特羅之家的守護�
 // 對戰數值：血量看愛心數、傷害看高第遊戲裡的攻擊力
 const pvpHp = id => 70 + 15 * maxHeartsOf(id);
 // lvMap：這隻夥伴主人的等級（夥伴的成長，每級攻擊 +5%）；不傳就是自己的
-const pvpDmg = (id, lvMap) => 20 + attackOf(id, lvMap);
+// 神獸星等跟著等級一起送：lv 裡 "*神獸id" 存的是這隻神獸的數量（公平競技整個 lv 都不算）
+const stFromLv = lvMap => { const o = {}; Object.keys(lvMap || {}).forEach(k => { if (k[0] === "*") o[k.slice(1)] = Number(lvMap[k]) || 0; }); return o; };
+const pvpDmg = (id, lvMap) => 20 + attackOf(id, lvMap, lvMap === undefined ? undefined : stFromLv(lvMap));
+const pvpStarTag = (id, lvMap) => typeof starTag === "function" ? starTag(id, lvMap === undefined ? undefined : stFromLv(lvMap)) : "";
 // 公平競技不算等級（大家都用 +0 的攻擊）；自訂對戰才加上夥伴的等級
 const sideLv = (d, side) => (d && d.mode !== "fair" && d[side] && d[side].lv) || {};
 // 自己的夥伴等級（只送有升等的）
 function myLv() {
   const out = {}, lv = (G && G.lv) || {};
   myPool().forEach(id => { const n = Number(lv[id]) || 0; if (n > 0) out[id] = Math.min(3, n); });
+  const caught = (G && G.caught) || {};
+  if (typeof isBeastId === "function") myPool().forEach(id => { const c = Math.floor(Number(caught[id]) || 0); if (isBeastId(id) && c > 1) out["*" + id] = c; });
   return out;
 }
 
@@ -118,7 +123,7 @@ window.onPageReady = async () => {
   $("pStuName").textContent = STU.name || "";
   renderCoins();
   G = STU.gaudi || {};
-  if (typeof setPartnerLv === "function") setPartnerLv(G.lv);
+  if (typeof setPartnerLv === "function") setPartnerLv(G.lv, G.caught);
   ensurePvp(STU);
   if (typeof giftClaimGaudi === "function") giftClaimGaudi(STU);   // 禮物盒的特殊角色（只放在手上，不存檔）
   G = STU.gaudi || {};
@@ -186,7 +191,7 @@ function showMonInfo(id) {
     <div class="k-mon-img border-[3px] border-[#1E2A33] mx-auto" style="width:min(240px,62vw)"><img src="${monsterImg(id, mySkinObj())}" alt="${escapeHtml(m.name)}"/></div>
     <h3 class="k-display text-3xl mt-3">${escapeHtml(m.name)}</h3>
     <div class="mt-1"><span class="k-chip" style="background:${kindColor};color:#fff">${kind}</span>
-      <span class="k-chip">${escapeHtml(hero || grow ? place : game + "・" + place)}</span>${lvTag(id) ? ` <span class="k-chip k-chip--yellow">${lvTag(id)}</span>` : ""}</div>
+      <span class="k-chip">${escapeHtml(hero || grow ? place : game + "・" + place)}</span>${lvTag(id) ? ` <span class="k-chip k-chip--yellow">${lvTag(id)}</span>` : ""}${pvpStarTag(id) ? ` <span class="k-chip" style="background:#7A4FD0;color:#fff">${pvpStarTag(id)}</span>` : ""}</div>
     <div class="mt-4 p-3 rounded-2xl border-[3px] border-[#8A63D2] bg-[#F7F2FF] text-left">
       <div class="text-xs font-black text-[#8A63D2]">對戰技能</div>
       <div class="flex items-center gap-2 mt-1"><span class="text-3xl leading-none">${sk.icon}</span><span class="k-display text-2xl">${sk.name}</span></div>
@@ -194,7 +199,7 @@ function showMonInfo(id) {
       <p class="text-xs font-bold text-[#5B6B78] mt-1">每題出現前的 5 秒可以使用；一場對戰只能用一次。</p>
     </div>
     <div class="text-left mt-3">
-      ${row("攻擊", pvpDmg(id) !== pvpDmg(id, {}) ? `自訂對戰每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點（公平競技不算等級：<b>${pvpDmg(id, {})}</b> 點）` : `每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點`)}
+      ${row("攻擊", pvpDmg(id) !== pvpDmg(id, {}) ? `自訂對戰每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點（公平競技不算等級和星等：<b>${pvpDmg(id, {})}</b> 點）` : `每次搶到攻擊打 <b>${pvpDmg(id)}</b> 點`)}
       ${row("血量", `<b>${pvpHp(id)}</b> 點`)}
     </div>`;
   $("modalMonInfo").classList.remove("hidden");
@@ -209,7 +214,7 @@ function skinProgressHtml() {
     row(3, `公平競技連贏 ${Math.min(p.st, SKIN_NEED.streak)} / ${SKIN_NEED.streak} 場（輸了重算，平手不影響）`, !!p.sk3);
 }
 function monChip(id, extra = "", skin, lvMap) {
-  const lv = typeof lvTag === "function" ? lvTag(id, lvMap) : "";
+  const lv = typeof lvTag === "function" ? [lvTag(id, lvMap), pvpStarTag(id, lvMap)].filter(Boolean).join(" ") : "";
   const beast = typeof isBeastId === "function" && isBeastId(id);
   return `<div class="pv-chip ${extra}"><div class="k-mon-img ${beast ? "is-beast" : ""}"><img src="${monsterImg(id, skin)}" alt=""/></div>
     <div class="text-[11px] font-black leading-tight mt-0.5">${escapeHtml(monName(id))}${lv ? ` <span class="text-[#C2410C]">${lv}</span>` : ""}</div>

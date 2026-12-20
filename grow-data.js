@@ -13,7 +13,8 @@ const GROW_SPEED = { price: 20, min: 10 }; // 加速器：20 金幣，縮短 10 
 const GROW_BOOST_PRICE = 150;              // 機率提升器：150 金幣（每次融合最多用 1 個）
 const GROW_ATK = { fuse: 20, beast: 26 };  // 融合夥伴、神獸的攻擊力
 const GROW_HEARTS = 3;
-const GROW_REST_HOURS = 20;                // 神獸倒下後要休息幾小時（融合夥伴可以重複得到，倒下就消失）
+const GROW_REST_HOURS = 30;                // 神獸倒下後要休息幾小時（融合夥伴可以重複得到，倒下就消失）
+const GROW_STAR_ATK = 2;                   // 神獸星等：重複得到同一隻神獸星等 +1，每 1 星攻擊 +2（沒有上限）
 
 // 10 種屬性（一棟建築或一間教室一種，特殊角色一種）；融合配方照這個順序排
 const GROW_ATTRS = [
@@ -90,12 +91,18 @@ const skillBase = key => (BEAST_SKILLS[key] && BEAST_SKILLS[key].base) || key;  
 const DRAGON_DAMAGE = 45;
 
 // 夥伴的等級：存在 stu.gaudi.lv（各頁面讀進學生資料後用 setPartnerLv 設定）
-let PARTNER_LV = {};
-function setPartnerLv(obj) { PARTNER_LV = obj || {}; }
+let PARTNER_LV = {}, PARTNER_CAUGHT = {};
+// caught：這位同學的夥伴數量（stu.gaudi.caught），用來算神獸星等
+function setPartnerLv(obj, caught) { PARTNER_LV = obj || {}; if (caught !== undefined) PARTNER_CAUGHT = caught || {}; }
 const lvOf = (id, map) => Math.max(0, Math.min(GROW_MAX_LV, Number((map || PARTNER_LV)[id]) || 0));
 // 每級攻擊 +5%；攻擊力很低的夥伴 5% 不到 1 點，所以每級至少 +1
 const lvBoost = (atk, lv) => lv > 0 ? Math.max(atk + lv, Math.round(atk * (1 + GROW_LV_BONUS * lv))) : atk;
 const lvTag = (id, map) => { const n = lvOf(id, map); return n ? `+${n}` : ""; };
+// 神獸星等：第 1 隻是 0 星，之後每重複得到 1 隻就 +1 星（沒有上限；只有神獸有星等）
+// map：這位同學的夥伴數量 caught（不傳就用自己的）
+const starOf = (id, map) => isBeastId(id) ? Math.max(0, Math.floor(Number((map || PARTNER_CAUGHT)[id]) || 0) - 1) : 0;
+const starBoost = (atk, star) => atk + GROW_STAR_ATK * Math.max(0, star || 0);
+const starTag = (id, map) => { const n = starOf(id, map); return n ? `✦${n}` : ""; };
 
 function growImg(id) { return "images/grow/" + id + ".jpg"; }
 
