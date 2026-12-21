@@ -552,7 +552,7 @@ function monCard(id) {
   return `
     <${tag} class="text-center block w-full ${seen ? "k-mon-card" : ""}" ${seen ? `onclick="openMonInfo('${id}')" aria-label="看${m.name}的資料"` : ""}>
       <div class="k-mon-img border-[2.5px] border-[#1E2A33] relative ${gone || isResting(id) ? "opacity-40" : ""}">
-        ${!seen && isHeroId(id)
+        ${!seen && (isHeroId(id) || isGrowMon(id))
           ? `<div class="w-full flex items-center justify-center bg-[#EEF1F4] text-4xl font-black text-[#B5C0C9]" style="aspect-ratio:1/1">？</div>`
           : `<img src="${seen ? monsterImg(id) : silhouetteImg(id)}" alt="${seen ? m.name : "還沒收服"}" loading="lazy" />`}${cnt}
       </div>
@@ -716,7 +716,24 @@ function renderDex() {
       <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${TY_WILD.map(m => monCard(m.id)).join("")}</div>
     </div>` : "") + (CAMPUS
       ? `<p class="text-sm font-bold text-[#5B6B78]">圖鑑：${dexDone()} / ${dexTotal()}（收集 ${CAMPUS_BOSS_NEED} 個就能挑戰怪獸∞號）。在高第的魔法建築收服的夥伴，也可以帶來這裡出戰。</p>`
-      : (HAS_CAMPUS ? `<p class="text-sm font-bold text-[#5B6B78]">在〈校園的魔法探險〉收服的夥伴，也可以在「換隊伍」選來出戰。</p>` : "")) + memorialHtml();
+      : (HAS_CAMPUS ? `<p class="text-sm font-bold text-[#5B6B78]">在〈校園的魔法探險〉收服的夥伴，也可以在「換隊伍」選來出戰。</p>` : "")) + otherDexHtml() + memorialHtml();
+}
+// 其他遊戲的夥伴（夥伴是共用的，這裡也看得到；收服過的可以點開看資料）
+function otherDexHtml() {
+  if (typeof allDexGroups !== "function") return "";
+  const groups = allDexGroups().filter(x => x.game === (CAMPUS ? "gaudi" : "campus") || x.game === "grow");
+  let html = "", last = "";
+  groups.forEach(x => {
+    if (x.game !== last) {
+      last = x.game;
+      const ids = groups.filter(y => y.game === x.game).flatMap(y => y.ids);
+      html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"><h3 class="k-display text-xl">〈${DEX_GAME_NAME[x.game]}〉的夥伴 <span class="text-sm text-[#5B6B78]">${ids.filter(everOwned).length} / ${ids.length}</span></h3>
+        <p class="text-xs font-bold text-[#5B6B78]">${x.game === "grow" ? "在〈夥伴的成長〉融合得到。" : `在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。`}收服過的夥伴，在這裡也能選來出戰。</p></div>`;
+    }
+    html += `<div><h4 class="k-display text-lg mb-2">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></h4>
+      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${x.ids.filter(id => MON(id)).map(id => monCard(id)).join("")}</div></div>`;
+  });
+  return html;
 }
 
 function renderTeamNow() {

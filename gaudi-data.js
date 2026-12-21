@@ -117,6 +117,29 @@ function anyMon(id) {
   return allWild().find(m => m.id === id) || allGuardians().find(m => m.id === id) || allHeroes().find(m => m.id === id) || allGrow().find(m => m.id === id);
 }
 
+// 圖鑑：所有夥伴分組（高第、校園、夥伴的成長共用；夥伴在三個遊戲裡是共用的）
+// game：gaudi 高第、campus 校園、ty 冬至限定、grow 夥伴的成長、hero 紀念夥伴
+function allDexGroups() {
+  const g = [];
+  BUILDINGS.forEach((b, i) => g.push({ game: "gaudi", title: `${i + 1}. ${b.name}`, sub: "★".repeat(b.tier),
+    ids: WILD.filter(m => m.b === b.id).map(m => m.id).concat(b.guardians) }));
+  if (HAS_CAMPUS) {
+    ROOMS.forEach(r => g.push({ game: "campus", title: r.name, sub: r.sub,
+      ids: CAMPUS_WILD.filter(m => m.b === r.id).map(m => m.id).concat(r.guardians) }));
+    g.push({ game: "campus", title: "特殊角色", sub: "五間教室都可能出現", ids: CAMPUS_WILD.filter(m => m.b === "special").map(m => m.id) });
+  }
+  if (HAS_TY) g.push({ game: "ty", title: "🥣 冬至限定", sub: "12/21～1/3", ids: TY_WILD.map(m => m.id) });
+  if (HAS_GROW) {
+    g.push({ game: "grow", title: "神獸", sub: "", ids: GROW_MONS.filter(m => m.kind === "beast").map(m => m.id) });
+    // 融合夥伴用固定的打亂順序排列，看位置猜不出配方（和〈夥伴的成長〉的圖鑑一樣）
+    const mix = id => [...id].reduce((h, c) => (h * 131 + c.charCodeAt(0)) % 9973, 7);
+    g.push({ game: "grow", title: "融合夥伴", sub: "", ids: GROW_MONS.filter(m => m.kind !== "beast").map(m => m.id).sort((x, y) => mix(x) - mix(y)) });
+  }
+  g.push({ game: "hero", title: "👑 紀念夥伴", sub: "", ids: allHeroes().map(h => h.id) });
+  return g;
+}
+const DEX_GAME_NAME = { gaudi: "高第的魔法建築", campus: "校園的魔法探險", grow: "夥伴的成長" };
+
 const tierOf = bId => {
   if (HAS_TY && bId === "tangyuan") return TY_TIER;
   if (HAS_CAMPUS && (bId === "special" || ROOMS.some(r => r.id === bId))) return CAMPUS_TIER;

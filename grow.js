@@ -608,8 +608,11 @@ function showHatch(id, beast, first) {
 /* =========================================================
    融合圖鑑（不顯示配方）
    ========================================================= */
+const everOwnedG = id => isGuardianId(id) ? !!G.beaten[id] : !!G.everCaught[id];   // 曾經得到過（守護精靈、紀念夥伴看 beaten）
 function dexCard(id) {
-  const seen = !!G.everCaught[id], m = MON(id);
+  const seen = everOwnedG(id), m = MON(id);
+  if (!seen && !isGrowId(id) && !isHeroIdG(id))   // 其他遊戲的怪獸、守護精靈：顯示剪影
+    return `<div class="text-center"><div class="k-mon-img border-[2.5px] border-[#1E2A33]"><img src="${silhouetteImg(id)}" alt="還沒收服" loading="lazy"/></div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`;
   if (!seen) return `<div class="text-center"><div class="gr-dex-q">？</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`;
   return `<button class="text-center block w-full" onclick="dexInfo('${id}')">${monThumb(id)}<div class="text-xs font-bold mt-1 leading-tight">${m.name}</div></button>`;
 }
@@ -624,14 +627,54 @@ function renderDex() {
   const fuse = GROW_MONS.filter(m => m.kind !== "beast").slice().sort((x, y) => mix(x.id) - mix(y.id));
   $("dexFuse").innerHTML = fuse.map(m => dexCard(m.id)).join("");
   $("dexFuseN").textContent = `${fuse.filter(m => G.everCaught[m.id]).length} / ${fuse.length}`;
+  // 其他遊戲的夥伴：高第、校園、冬至限定（活動期間或收服過才顯示）、紀念夥伴
+  const groups = allDexGroups().filter(x => x.game === "gaudi" || x.game === "campus" || x.game === "hero" ||
+    (x.game === "ty" && (tyActive() || x.ids.some(id => G.everCaught[id]))));
+  let html = "", last = "";
+  groups.forEach(x => {
+    if (x.game !== last) {
+      last = x.game;
+      const ids = groups.filter(y => y.game === x.game).flatMap(y => y.ids);
+      const title = x.game === "hero" ? "" : x.game === "ty" ? "" : `〈${DEX_GAME_NAME[x.game]}〉的夥伴`;
+      if (title) html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"><p class="k-display text-xl">${title} <span class="text-base text-[#5B6B78]">${ids.filter(everOwnedG).length} / ${ids.length}</span></p>
+        <p class="text-sm font-bold text-[#5B6B78]">在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。收服過的夥伴也能拿來升等、融合。</p></div>`;
+      else html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"></div>`;
+    }
+    html += `<div><p class="k-display text-lg">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></p>
+      <div class="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-10 gap-2 mt-2">${x.ids.filter(id => MON(id)).map(id => dexCard(id)).join("")}</div></div>`;
+  });
+  $("dexOther").innerHTML = html;
+}
+// 其他遊戲的夥伴：來自哪裡
+function dexPlace(m) {
+  if (isHeroIdG(m.id)) return m.id === "gHero" ? "高第的魔法建築・紀念夥伴" : "校園的魔法探險・紀念夥伴";
+  if (m.b === "tangyuan") return "冬至限定";
+  if (m.b === "special") return "校園的魔法探險・特殊角色";
+  const b = BUILDINGS.find(x => x.id === m.b);
+  if (b) return "高第的魔法建築・" + b.name;
+  const r = (typeof ROOMS !== "undefined") && ROOMS.find(x => x.id === m.b);
+  return r ? "校園的魔法探險・" + r.name : "";
 }
 function dexInfo(id) {
+  if (!isGrowId(id)) return dexInfoOther(id);
   const m = MON(id), sk = SKILLS[m.skill], beast = isBeastId(id), n = countOf(id);
   openGr(`<div class="text-center">
       ${beast ? `<div class="gr-beast-frame w-52 mx-auto"><img src="${monsterImg(id)}" alt=""/></div>` : `<div class="w-44 mx-auto">${monThumb(id)}</div>`}
       <h3 class="k-display text-3xl mt-3">${m.name}${lvOf(id) ? ` <span class="k-chip k-chip--yellow align-middle">+${lvOf(id)}</span>` : ""}${beast && starOf(id) ? ` <span class="k-chip align-middle" style="background:#7A4FD0;color:#fff">✦${starOf(id)}</span>` : ""}</h3>
       <p class="font-bold text-[#5B6B78]">${beast ? "神獸" : "融合夥伴"}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心・${beast ? (n ? `星等 ✦${starOf(id)}` : "還沒有") : `現在有 ${n} 隻`}</p>
       ${beast ? `<p class="text-xs font-bold text-[#7A4FD0] mt-1">重複得到同一隻神獸：星等 +1、攻擊 +${GROW_STAR_ATK}（沒有上限）</p>` : ""}
+      ${sk ? `<div class="gr-note text-left mt-3"><b>招式「${sk.name}」</b><br/>${sk.desc}（每場戰鬥可以用一次）</div>` : ""}
+      <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">關閉</button></div>`);
+}
+
+// 其他遊戲的夥伴（高第、校園、冬至、紀念夥伴）的資料
+function dexInfoOther(id) {
+  const m = MON(id), sk = m.skill && SKILLS[m.skill], n = countOf(id), guard = isGuardianId(id);
+  openGr(`<div class="text-center">
+      <div class="w-44 mx-auto">${monThumb(id)}</div>
+      <h3 class="k-display text-3xl mt-3">${m.name}${lvOf(id) ? ` <span class="k-chip k-chip--yellow align-middle">+${lvOf(id)}</span>` : ""}</h3>
+      <p class="font-bold text-[#5B6B78]">${kindLabel(id)}・攻擊 ${attackOf(id)}・${maxHeartsOf(id)} 顆愛心${guard ? "" : `・現在有 ${n} 隻`}</p>
+      <p class="text-sm font-bold text-[#5B6B78] mt-1">來自：${dexPlace(m)}</p>
       ${sk ? `<div class="gr-note text-left mt-3"><b>招式「${sk.name}」</b><br/>${sk.desc}（每場戰鬥可以用一次）</div>` : ""}
       <button onclick="closeGr()" class="k-btn k-btn--yellow w-full mt-4 py-2.5">關閉</button></div>`);
 }
