@@ -69,7 +69,7 @@ const TY_CSS = `
 #tyGiftModal.is-open .ty-steam{animation:tySteam 1.2s ease-out forwards}
 #tyGiftModal .ty-got{animation:tyPop .6s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes tyShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
-@keyframes tyLid{0%{transform:translate(0,0) rotate(0)}40%{transform:translate(10px,-70px) rotate(18deg)}100%{transform:translate(150px,-40px) rotate(70deg);opacity:0}}
+@keyframes tyLid{0%{transform:translate(0,0) rotate(0);opacity:1}40%{transform:translate(10px,-70px) rotate(18deg);opacity:1}75%{transform:translate(95px,-62px) rotate(48deg);opacity:1}100%{transform:translate(150px,-40px) rotate(70deg);opacity:0}}
 @keyframes tySteam{0%{opacity:0;transform:translateY(20px)}40%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
 @keyframes tyPop{0%{transform:scale(.2) translateY(40px);opacity:0}100%{transform:scale(1) translateY(0);opacity:1}}
 @media (prefers-reduced-motion:reduce){#tyGiftModal *{animation-duration:.01s!important}}`;
