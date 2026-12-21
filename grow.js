@@ -616,34 +616,46 @@ function dexCard(id) {
   if (!seen) return `<div class="text-center"><div class="gr-dex-q">？</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`;
   return `<button class="text-center block w-full" onclick="dexInfo('${id}')">${monThumb(id)}<div class="text-xs font-bold mt-1 leading-tight">${m.name}</div></button>`;
 }
+// 圖鑑分類：一次只顯示一個分類（點上面的分類按鈕切換）
+let dexCat = null;
 function renderDex() {
+  const cats = [];
+  const grid = (ids, cls = "grid-cols-4 sm:grid-cols-7 md:grid-cols-10") => `<div class="grid ${cls} gap-2 mt-2">${ids.filter(id => MON(id)).map(id => dexCard(id)).join("")}</div>`;
   const beasts = GROW_MONS.filter(m => m.kind === "beast");
   const soon = Math.max(0, GROW_BEAST_TOTAL - beasts.length);
-  $("dexBeast").innerHTML = beasts.map(m => dexCard(m.id)).join("") +
-    Array.from({ length: soon }, () => `<div class="text-center"><div class="gr-dex-q" style="font-size:.85rem">即將登場</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`).join("");
-  $("dexBeastN").textContent = `${beasts.filter(m => G.everCaught[m.id]).length} / ${GROW_BEAST_TOTAL}`;
+  cats.push({ key: "beast", game: "grow", label: "神獸", ids: beasts.map(m => m.id), total: GROW_BEAST_TOTAL,
+    html: `<p class="k-display text-xl">神獸</p><div class="grid grid-cols-4 sm:grid-cols-8 gap-2.5 mt-2">${beasts.map(m => dexCard(m.id)).join("")}${Array.from({ length: soon }, () => `<div class="text-center"><div class="gr-dex-q" style="font-size:.85rem">即將登場</div><div class="text-xs font-bold mt-1 text-[#8C9AA6]">？？？</div></div>`).join("")}</div>` });
   // 圖鑑用固定的打亂順序排列，看位置猜不出配方
-  const mix = id => [...id].reduce((h, c) => (h * 131 + c.charCodeAt(0)) % 9973, 7);
-  const fuse = GROW_MONS.filter(m => m.kind !== "beast").slice().sort((x, y) => mix(x.id) - mix(y.id));
-  $("dexFuse").innerHTML = fuse.map(m => dexCard(m.id)).join("");
-  $("dexFuseN").textContent = `${fuse.filter(m => G.everCaught[m.id]).length} / ${fuse.length}`;
+  const fuse = (allDexGroups().find(x => x.game === "grow" && x.title === "融合夥伴") || { ids: [] }).ids;
+  cats.push({ key: "fuse", game: "grow", label: "融合夥伴", ids: fuse,
+    html: `<p class="k-display text-xl">融合夥伴</p><p class="text-sm font-bold text-[#5B6B78]">不同屬性的夥伴組合，會融合出不同的專屬夥伴；也有機會遇到神祕的隨機夥伴。</p>${grid(fuse)}` });
   // 其他遊戲的夥伴：高第、校園、冬至限定（活動期間或收服過才顯示）、紀念夥伴
-  const groups = allDexGroups().filter(x => x.game === "gaudi" || x.game === "campus" || x.game === "hero" ||
-    (x.game === "ty" && (tyActive() || x.ids.some(id => G.everCaught[id]))));
-  let html = "", last = "";
-  groups.forEach(x => {
-    if (x.game !== last) {
-      last = x.game;
-      const ids = groups.filter(y => y.game === x.game).flatMap(y => y.ids);
-      const title = x.game === "hero" ? "" : x.game === "ty" ? "" : `〈${DEX_GAME_NAME[x.game]}〉的夥伴`;
-      if (title) html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"><p class="k-display text-xl">${title} <span class="text-base text-[#5B6B78]">${ids.filter(everOwnedG).length} / ${ids.length}</span></p>
-        <p class="text-sm font-bold text-[#5B6B78]">在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。收服過的夥伴也能拿來升等、融合。</p></div>`;
-      else html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"></div>`;
-    }
-    html += `<div><p class="k-display text-lg">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></p>
-      <div class="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-10 gap-2 mt-2">${x.ids.filter(id => MON(id)).map(id => dexCard(id)).join("")}</div></div>`;
+  allDexGroups().filter(x => x.game === "gaudi" || x.game === "campus" || x.game === "hero" ||
+    (x.game === "ty" && (tyActive() || x.ids.some(id => G.everCaught[id])))).forEach(x => {
+    const note = x.game === "gaudi" || x.game === "campus" ? `<p class="text-sm font-bold text-[#5B6B78]">在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。收服過的夥伴也能拿來升等、融合。</p>` : "";
+    cats.push({ key: x.game + ":" + x.title, game: x.game === "ty" ? "campus" : x.game, label: x.title, ids: x.ids,
+      html: `<p class="k-display text-xl">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></p>${note}${grid(x.ids)}` });
   });
-  $("dexOther").innerHTML = html;
+  if (!cats.some(c => c.key === dexCat)) {
+    try { dexCat = sessionStorage.getItem("kz_dexcat_grow"); } catch (e) {}
+    if (!cats.some(c => c.key === dexCat)) dexCat = cats[0].key;
+  }
+  const GAME_LABEL = { grow: "夥伴的成長（這個遊戲）", gaudi: "高第的魔法建築", campus: "校園的魔法探險", hero: "紀念夥伴" };
+  const btn = c => {
+    const got = c.ids.filter(id => MON(id) && everOwnedG(id)).length, all = c.total || c.ids.filter(id => MON(id)).length;
+    const on = c.key === dexCat;
+    return `<button type="button" onclick="pickDexCat('${c.key}')" class="k-btn k-btn--sm ${on ? "k-btn--yellow" : "bg-white"}" style="${on ? "" : "opacity:.85"}" aria-pressed="${on}">${c.label}<span class="ml-1 text-xs opacity-70">${got}/${all}</span></button>`;
+  };
+  $("dexTabs").innerHTML = ["grow", "gaudi", "campus", "hero"].map(g => {
+    const list = cats.filter(c => c.game === g);
+    return list.length ? `<div><p class="text-xs font-bold text-[#5B6B78] mb-1">${GAME_LABEL[g]}</p><div class="flex flex-wrap gap-2">${list.map(btn).join("")}</div></div>` : "";
+  }).join("");
+  $("dexBody").innerHTML = cats.find(c => c.key === dexCat).html;
+}
+function pickDexCat(key) {
+  dexCat = key;
+  try { sessionStorage.setItem("kz_dexcat_grow", key); } catch (e) {}
+  renderDex();
 }
 // 其他遊戲的夥伴：來自哪裡
 function dexPlace(m) {

@@ -697,43 +697,63 @@ function memorialHtml() {
   }
   return `<div><h4 class="k-display text-lg mb-2">👑 紀念夥伴</h4><div class="space-y-3">${rows.join("")}</div></div>`;
 }
+// 圖鑑分類：一次只顯示一個分類（點上面的分類按鈕切換）
+let dexCat = null;
+function dexCats() {
+  const cats = [], own = CAMPUS ? "campus" : "gaudi";
+  const grid = ids => `<div class="grid grid-cols-4 sm:grid-cols-${CAMPUS ? 10 : 8} gap-2">${ids.filter(id => MON(id)).map(id => monCard(id)).join("")}</div>`;
+  PLACES.forEach((b, i) => {
+    const ids = wildOf(b.id).map(m => m.id).concat(b.guardians);
+    cats.push({ key: own + ":" + b.id, game: own, label: (CAMPUS ? "" : i + 1 + ". ") + b.name, ids,
+      html: `<h4 class="k-display text-lg mb-2">${CAMPUS ? "" : i + 1 + ". "}${b.name} <span class="text-sm text-[#5B6B78]">${CAMPUS ? b.sub : "★".repeat(b.tier)}</span></h4>${grid(ids)}` });
+  });
+  if (CAMPUS) {
+    const ids = wildOf("special").map(m => m.id);
+    cats.push({ key: "campus:special", game: own, label: "特殊角色", ids,
+      html: `<h4 class="k-display text-lg mb-2">特殊角色 <span class="text-sm text-[#5B6B78]">五間教室都可能出現・本來要出現傳說怪獸時，有 ${Math.round(CAMPUS_SPECIAL_RATE * 100)}% 會換成牠們</span></h4>${grid(ids)}` });
+  }
+  if (HAS_TY && (tyActive() || TY_WILD.some(m => countOf(m.id) > 0 || G.everCaught[m.id]))) {
+    const ids = TY_WILD.map(m => m.id);
+    cats.push({ key: "ty", game: own, label: "🥣 冬至限定", ids,
+      html: `<h4 class="k-display text-lg mb-2">🥣 冬至限定 <span class="text-sm text-[#5B6B78]">12/21～1/3 在每個${CAMPUS ? "教室" : "建築"}探索時，有 ${Math.round(TY_RATE * 100)}% 會遇到牠們</span></h4>${grid(ids)}` });
+  }
+  if (typeof allDexGroups === "function") allDexGroups().filter(x => x.game === (CAMPUS ? "gaudi" : "campus") || x.game === "grow").forEach(x => {
+    cats.push({ key: x.game + ":" + x.title, game: x.game, label: x.title, ids: x.ids,
+      html: `<h4 class="k-display text-lg mb-1">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></h4>
+        <p class="text-xs font-bold text-[#5B6B78] mb-2">${x.game === "grow" ? "在〈夥伴的成長〉融合得到。" : `在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。`}收服過的夥伴，在這裡也能選來出戰。</p>${grid(x.ids)}` });
+  });
+  cats.push({ key: "hero", game: "hero", label: "👑 紀念夥伴", ids: allHeroes().map(h => h.id), html: memorialHtml() });
+  return cats;
+}
 function renderDex() {
   renderTeamNow();
-  $("dexList").innerHTML = PLACES.map((b, i) => `
-    <div>
-      <h4 class="k-display text-lg mb-2">${CAMPUS ? "" : i + 1 + ". "}${b.name} <span class="text-sm text-[#5B6B78]">${CAMPUS ? b.sub : "★".repeat(b.tier)}</span></h4>
-      <div class="grid grid-cols-4 sm:grid-cols-${CAMPUS ? 10 : 8} gap-2">
-        ${wildOf(b.id).map(m => monCard(m.id)).join("")}
-        ${b.guardians.map(g => monCard(g)).join("")}
-      </div>
-    </div>`).join("") + (CAMPUS ? `
-    <div>
-      <h4 class="k-display text-lg mb-2">特殊角色 <span class="text-sm text-[#5B6B78]">五間教室都可能出現・本來要出現傳說怪獸時，有 ${Math.round(CAMPUS_SPECIAL_RATE * 100)}% 會換成牠們</span></h4>
-      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${wildOf("special").map(m => monCard(m.id)).join("")}</div>
-    </div>` : "") + (HAS_TY && (tyActive() || TY_WILD.some(m => countOf(m.id) > 0 || G.everCaught[m.id])) ? `
-    <div>
-      <h4 class="k-display text-lg mb-2">🥣 冬至限定 <span class="text-sm text-[#5B6B78]">12/21～1/3 在每個${CAMPUS ? "教室" : "建築"}探索時，有 ${Math.round(TY_RATE * 100)}% 會遇到牠們</span></h4>
-      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${TY_WILD.map(m => monCard(m.id)).join("")}</div>
-    </div>` : "") + (CAMPUS
-      ? `<p class="text-sm font-bold text-[#5B6B78]">圖鑑：${dexDone()} / ${dexTotal()}（收集 ${CAMPUS_BOSS_NEED} 個就能挑戰怪獸∞號）。在高第的魔法建築收服的夥伴，也可以帶來這裡出戰。</p>`
-      : (HAS_CAMPUS ? `<p class="text-sm font-bold text-[#5B6B78]">在〈校園的魔法探險〉收服的夥伴，也可以在「換隊伍」選來出戰。</p>` : "")) + otherDexHtml() + memorialHtml();
+  const cats = dexCats();
+  if (!cats.some(c => c.key === dexCat)) {
+    try { dexCat = sessionStorage.getItem("kz_dexcat_" + MODE); } catch (e) {}
+    if (!cats.some(c => c.key === dexCat)) dexCat = cats[0].key;
+  }
+  const cur = cats.find(c => c.key === dexCat);
+  const GAME_LABEL = { gaudi: "高第的魔法建築", campus: "校園的魔法探險", grow: "夥伴的成長", hero: "紀念夥伴" };
+  const order = [CAMPUS ? "campus" : "gaudi", CAMPUS ? "gaudi" : "campus", "grow", "hero"];
+  const btn = c => {
+    const got = c.ids.filter(id => MON(id) && everOwned(id)).length, all = c.ids.filter(id => MON(id)).length;
+    const on = c.key === dexCat;
+    return `<button type="button" onclick="pickDexCat('${c.key.replace(/'/g, "\\'")}')" class="k-btn k-btn--sm ${on ? "k-btn--yellow" : "bg-white"}" style="${on ? "" : "opacity:.85"}" aria-pressed="${on}">${c.label}<span class="ml-1 text-xs opacity-70">${got}/${all}</span></button>`;
+  };
+  const tabs = order.map(g => {
+    const list = cats.filter(c => c.game === g);
+    if (!list.length) return "";
+    return `<div><p class="text-xs font-bold text-[#5B6B78] mb-1">${GAME_LABEL[g]}${g === (CAMPUS ? "campus" : "gaudi") ? "（這個遊戲）" : ""}</p><div class="flex flex-wrap gap-2">${list.map(btn).join("")}</div></div>`;
+  }).join("");
+  const note = CAMPUS
+    ? `<p class="text-sm font-bold text-[#5B6B78]">圖鑑：${dexDone()} / ${dexTotal()}（收集 ${CAMPUS_BOSS_NEED} 個就能挑戰怪獸∞號）。夥伴在三個遊戲是共用的，點上面的分類看各類夥伴。</p>`
+    : `<p class="text-sm font-bold text-[#5B6B78]">夥伴在三個遊戲是共用的，在別的遊戲收服的夥伴，也可以在「換隊伍」選來出戰。點上面的分類看各類夥伴。</p>`;
+  $("dexList").innerHTML = `<div class="space-y-3">${tabs}</div>${note}<div id="dexCatBody" class="pt-3 border-t-2 border-dashed border-[#1E2A33]/20">${cur.html}</div>`;
 }
-// 其他遊戲的夥伴（夥伴是共用的，這裡也看得到；收服過的可以點開看資料）
-function otherDexHtml() {
-  if (typeof allDexGroups !== "function") return "";
-  const groups = allDexGroups().filter(x => x.game === (CAMPUS ? "gaudi" : "campus") || x.game === "grow");
-  let html = "", last = "";
-  groups.forEach(x => {
-    if (x.game !== last) {
-      last = x.game;
-      const ids = groups.filter(y => y.game === x.game).flatMap(y => y.ids);
-      html += `<div class="pt-4 border-t-2 border-dashed border-[#1E2A33]/20"><h3 class="k-display text-xl">〈${DEX_GAME_NAME[x.game]}〉的夥伴 <span class="text-sm text-[#5B6B78]">${ids.filter(everOwned).length} / ${ids.length}</span></h3>
-        <p class="text-xs font-bold text-[#5B6B78]">${x.game === "grow" ? "在〈夥伴的成長〉融合得到。" : `在〈${DEX_GAME_NAME[x.game]}〉收服或打敗得到。`}收服過的夥伴，在這裡也能選來出戰。</p></div>`;
-    }
-    html += `<div><h4 class="k-display text-lg mb-2">${x.title} <span class="text-sm text-[#5B6B78]">${x.sub}</span></h4>
-      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${x.ids.filter(id => MON(id)).map(id => monCard(id)).join("")}</div></div>`;
-  });
-  return html;
+function pickDexCat(key) {
+  dexCat = key;
+  try { sessionStorage.setItem("kz_dexcat_" + MODE, key); } catch (e) {}
+  renderDex();
 }
 
 function renderTeamNow() {
