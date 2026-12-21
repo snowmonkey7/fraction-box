@@ -42,6 +42,7 @@ function placeOf(m) {
   if (m.id === HERO.id) return { name: "高第的魔法建築", tier: 0 };
   if (HAS_CAMPUS && m.id === INF_HERO.id) return { name: "校園的魔法探險", tier: 0 };
   if (HAS_CAMPUS && m.b === "special") return CAMPUS_SPECIAL_PLACE;
+  if (HAS_TY && m.b === "tangyuan") return TY_PLACE;
   if (m.b === "grow") return { name: "夥伴的成長", tier: 0 };
   return BUILDINGS.find(b => b.id === m.b) || (HAS_CAMPUS && ROOMS.find(r => r.id === m.b)) || { name: "", tier: 0 };
 }
@@ -709,6 +710,10 @@ function renderDex() {
     <div>
       <h4 class="k-display text-lg mb-2">特殊角色 <span class="text-sm text-[#5B6B78]">五間教室都可能出現・本來要出現傳說怪獸時，有 ${Math.round(CAMPUS_SPECIAL_RATE * 100)}% 會換成牠們</span></h4>
       <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${wildOf("special").map(m => monCard(m.id)).join("")}</div>
+    </div>` : "") + (HAS_TY && (tyActive() || TY_WILD.some(m => countOf(m.id) > 0 || G.everCaught[m.id])) ? `
+    <div>
+      <h4 class="k-display text-lg mb-2">🥣 冬至限定 <span class="text-sm text-[#5B6B78]">12/21～1/3 在每個${CAMPUS ? "教室" : "建築"}探索時，有 ${Math.round(TY_RATE * 100)}% 會遇到牠們</span></h4>
+      <div class="grid grid-cols-4 sm:grid-cols-10 gap-2">${TY_WILD.map(m => monCard(m.id)).join("")}</div>
     </div>` : "") + (CAMPUS
       ? `<p class="text-sm font-bold text-[#5B6B78]">圖鑑：${dexDone()} / ${dexTotal()}（收集 ${CAMPUS_BOSS_NEED} 個就能挑戰怪獸∞號）。在高第的魔法建築收服的夥伴，也可以帶來這裡出戰。</p>`
       : (HAS_CAMPUS ? `<p class="text-sm font-bold text-[#5B6B78]">在〈校園的魔法探險〉收服的夥伴，也可以在「換隊伍」選來出戰。</p>` : "")) + memorialHtml();
@@ -735,7 +740,7 @@ function memberLabel(id) {
 
 // 可以選來出戰的夥伴：兩個遊戲的都算（這個遊戲的排前面）
 function ownedAll() {
-  const other = CAMPUS ? [...GUARDIANS, ...WILD] : (HAS_CAMPUS ? [...CAMPUS_GUARDIANS, ...CAMPUS_WILD] : []);
+  const other = (CAMPUS ? [...GUARDIANS, ...WILD] : (HAS_CAMPUS ? [...CAMPUS_GUARDIANS, ...CAMPUS_WILD] : [])).concat(HAS_TY ? TY_WILD : []);
   return [...allHeroes(), ...allGrow().filter(m => m.kind === "beast"), ...P_GUARD, ...P_WILD, ...other, ...allGrow().filter(m => m.kind !== "beast")].map(m => m.id).filter(id => countOf(id) > 0);
 }
 
@@ -1016,6 +1021,8 @@ async function startWild(useIncense = false) {
     const sp = P_WILD.filter(m => m.rarity === 3);
     if (sp.length) mon = sp[Math.floor(Math.random() * sp.length)];
   }
+  // 冬至湯圓（12/21～1/3）：每次探索有 TY_RATE 的機率換成四隻湯圓的其中一隻（用傳說薰香時不會換）
+  if (HAS_TY && !useIncense) { const ty = tyMaybe(); if (ty) mon = ty; }
   const hp = WEAKEN_HITS[tierOf(mon.b)][mon.rarity];
   battle = { kind: "wild", foe: mon, hp, maxHp: hp, wrong: 0, pool: curBld, asked: [], canThrow: false, fx: newFx(), shield: 0, used: {} };
   setFoeHeader();
@@ -1271,6 +1278,30 @@ function applySkill(key) {
     }
     case "turtle": b.shield += 3; fx.armor += 1; return { ok: true, msg: `${skName}！接下來 3 次答錯都不會受傷，前面的夥伴多了 1 顆暫時的愛心！` };
     case "swirl": fx.gear = Math.max(fx.gear || 0, 3); b.shield += 1; return { ok: true, msg: `接下來 3 次答對每次多 ${GEAR_BONUS} 點傷害，下一次答錯不會受傷！` };
+    // 冬至湯圓
+    case "tyround": {
+      const h = hurtAlive();
+      h.forEach(x => { G.hurt[x] -= 1; if (G.hurt[x] <= 0) delete G.hurt[x]; });
+      b.shield += 1;
+      return { ok: true, msg: `${skName}！` + (h.length ? `${h.map(x => MON(x).name).join("、")} 各補了 1 顆愛心，` : "") + "下一次答錯不會受傷！" };
+    }
+    case "tymeat": {
+      b.hp -= TY_MEAT_DAMAGE;
+      hitFoe();
+      b.power = true;
+      const rec = foeRecover();
+      return { ok: true, msg: `${skName}！直接造成 ${TY_MEAT_DAMAGE} 點傷害，下一次答對傷害變兩倍！` + (rec ? " " + rec : "") };
+    }
+    case "typeanut": {
+      fx.gear = Math.max(fx.gear || 0, 3);
+      let extra = "";
+      if (!b.answered) {
+        const wrongs = shuffle([...document.querySelectorAll(".gq-opt[data-ok='0']:not(.is-cut)")]);
+        if (wrongs.length) { wrongs[0].classList.add("is-cut"); extra = "拿掉了 1 個錯的選項，"; }
+      }
+      return { ok: true, msg: `${skName}！${extra}接下來 3 次答對每次多 ${GEAR_BONUS} 點傷害！` };
+    }
+    case "tysesame": fx.inf = Math.max(fx.inf || 0, 3); b.shield += 1; return { ok: true, msg: `${skName}！接下來 3 次答對傷害都變 1.5 倍，下一次答錯不會受傷！` };
     default: return { ok: false, msg: "這個招式現在不能用。" };
   }
 }

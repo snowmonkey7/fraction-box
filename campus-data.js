@@ -150,6 +150,8 @@ const ROCKET_DAMAGE = 40;
 const GEAR_BONUS = 8;
 const RHYTHM_BONUS = [5, 10, 15];
 
-function campusImg(id) { return "images/campus/" + id + ".jpg"; }
-function campusSilhouette(id) { return "images/campus/s_" + id + ".png"; }
+// 冬至湯圓（wc40～wc43，tangyuan.js）的圖是 webp
+const isTyImg = id => /^wc4[0-3]$/.test(id);
+function campusImg(id) { return "images/campus/" + id + (isTyImg(id) ? ".webp" : ".jpg"); }
+function campusSilhouette(id) { return "images/campus/s_" + id + (isTyImg(id) ? ".webp" : ".png"); }
 const isCampusId = id => /^(wc|gc)\d/.test(id) || id === "cboss" || id === "gInf";

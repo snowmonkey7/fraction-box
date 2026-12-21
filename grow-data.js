@@ -109,7 +109,8 @@ function growImg(id) { return "images/grow/" + id + ".jpg"; }
 // 夥伴的屬性（融合用）：高第／校園的野生怪獸才有；守護精靈、紀念夥伴、融合夥伴沒有
 function growAttrOf(m) {
   if (!m || !m.b || String(m.id).startsWith("g") || m.b === "grow") return null;
-  return GROW_ATTRS.some(a => a.id === m.b) ? m.b : null;
+  const a = m.attr || m.b;   // 冬至湯圓：b 是 "tangyuan"，融合時算「特殊角色」
+  return GROW_ATTRS.some(x => x.id === a) ? a : null;
 }
 // 兩種屬性 → 第幾隻組合夥伴
 function growPairId(a, b) {

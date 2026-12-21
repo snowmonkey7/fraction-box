@@ -262,6 +262,7 @@
 <script src="config.js?v=20261129a"></script>
 <script src="common.js?v=20261216a"></script>
 <script src="special-gift.js?v=20261216a"></script>
+<script src="tangyuan.js?v=20261221a"></script>
 <script src="gift.js?v=20261216a"></script>
 <script src="gaudi-art.js?v=20261129a"></script>
 <script>
@@ -441,6 +442,8 @@ function showMenu(stu) {
   setOpenCard("grow", isGrowOpen(stu));
   // 校園的魔法探險：補償禮物（自選一隻特殊角色，每人一次）
   offerSpecialGift(stu);
+  // 冬至禮物（12/21～1/3，每人一次）：開鍋隨機得到一隻湯圓
+  offerTyGift(stu);
 }
 function setCampusCard(open) {
   const card = document.getElementById("campusCard");

@@ -16,6 +16,8 @@ const PVP_ICE_HEAL = 15;      // 冰角護甲
 const PVP_DRAGON = 30;        // 青龍騰雲
 const PVP_PHOENIX = 25;       // 朱雀浴火
 const PVP_TURTLE = 20;        // 玄武鎮守
+const PVP_TY_HEAL = 15;       // 團團圓圓（冬至湯圓）
+const PVP_TY_MEAT = 18;       // 鮮肉爆汁（冬至湯圓）
 
 const PVP_SKILLS = {
   pw:      { name: "蓄力一擊",   icon: "💥", desc: "下一次攻擊，傷害變 1.5 倍" },
@@ -44,7 +46,12 @@ const PVP_SKILLS = {
   dragon:  { name: "青龍騰雲",   icon: "🐉", desc: `馬上對對手前面的夥伴造成 ${PVP_DRAGON} 傷害，而且下一次攻擊傷害變 1.5 倍` },
   tiger:   { name: "白虎咆哮",   icon: "🐅", desc: "接下來 3 次攻擊傷害都變 1.5 倍，而且下一次攻擊不怕護盾和鐵壁" },
   phoenix: { name: "朱雀浴火",   icon: "🔥", desc: `每隻還在場上的夥伴回復 ${PVP_PHOENIX} 血，而且下一次被攻擊傷害減半` },
-  turtle:  { name: "玄武鎮守",   icon: "🐢", desc: `前面的夥伴回復 ${PVP_TURTLE} 血，下一次被攻擊完全擋下，而且會反擊` }
+  turtle:  { name: "玄武鎮守",   icon: "🐢", desc: `前面的夥伴回復 ${PVP_TURTLE} 血，下一次被攻擊完全擋下，而且會反擊` },
+  // 冬至湯圓
+  tyround:  { name: "團團圓圓", icon: "🥣", desc: `每隻還在場上的夥伴回復 ${PVP_TY_HEAL} 血，而且下一次被攻擊傷害減半` },
+  tymeat:   { name: "鮮肉爆汁", icon: "🥟", desc: `馬上對對手前面的夥伴造成 ${PVP_TY_MEAT} 傷害，而且下一次攻擊傷害變 1.5 倍` },
+  typeanut: { name: "花生香香", icon: "🥜", desc: "下一題幫你拿掉一個錯的選項，而且接下來 2 次攻擊傷害都變 1.5 倍" },
+  tysesame: { name: "芝麻流心", icon: "⚫", desc: "下一次攻擊傷害變 1.5 倍而且可以吸血，下一次被攻擊傷害減半" }
 };
 
 // 每隻角色的技能（高第的魔法建築 + 校園的魔法探險）
@@ -69,6 +76,8 @@ const PVP_SKILL_OF = {
   gc13: "swap", gc14: "wall", gc15: "wall",
   // 校園：特殊角色
   wc36: "popcorn", wc37: "bigear", wc38: "icehorn", wc39: "swirl",
+  // 冬至湯圓
+  wc40: "tyround", wc41: "tymeat", wc42: "typeanut", wc43: "tysesame",
   // 紀念夥伴
   gHero: "magic", gInf: "inf"
 };

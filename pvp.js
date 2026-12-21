@@ -185,7 +185,7 @@ function showMonInfo(id) {
   const kindColor = hero ? "#E8513F" : guard ? "#E0A21B" : grow ? (m.kind === "beast" ? "#B8860B" : "#2E9E6A") : RARITY_COLOR[m.rarity];
   const place = grow ? "夥伴的成長" : hero ? (id === "gInf" ? "校園的魔法探險" : "高第的魔法建築")
     : ((BUILDINGS.find(b => b.id === m.b) || (typeof ROOMS !== "undefined" && ROOMS.find(r => r.id === m.b)) || {}).name || "");
-  const game = (typeof CAMPUS_WILD !== "undefined" && (CAMPUS_WILD.includes(m) || CAMPUS_GUARDIANS.includes(m))) ? "校園的魔法探險" : "高第的魔法建築";
+  const game = (typeof TY_WILD !== "undefined" && TY_WILD.includes(m)) ? "冬至限定" : (typeof CAMPUS_WILD !== "undefined" && (CAMPUS_WILD.includes(m) || CAMPUS_GUARDIANS.includes(m))) ? "校園的魔法探險" : "高第的魔法建築";
   const row = (k, v) => `<div class="flex gap-3 py-2 border-t-2 border-dashed border-[#E3E8ED]"><div class="w-14 shrink-0 font-black text-[#5B6B78]">${k}</div><div class="flex-1 font-bold">${v}</div></div>`;
   $("monInfoBody").innerHTML = `
     <div class="k-mon-img border-[3px] border-[#1E2A33] mx-auto" style="width:min(240px,62vw)"><img src="${monsterImg(id, mySkinObj())}" alt="${escapeHtml(m.name)}"/></div>
@@ -655,6 +655,14 @@ function applyPvpSkill(d, side, key, k) {
     }
     case "tiger": f.inf = Math.max(f.inf || 0, 3); f.pierce = true; return `${skName}！接下來 3 次攻擊傷害都變 1.5 倍，下一次攻擊不怕護盾和鐵壁`;
     case "phoenix": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_PHOENIX)).reduce((a, b) => a + b, 0); f.sh = true; return `${skName}！大家一共回復 ${t} 血，下一次被攻擊傷害減半`; }
+    case "tyround": { const t = aliveIdx(d, side).map(i => healAt(d, side, i, PVP_TY_HEAL)).reduce((a, b) => a + b, 0); f.sh = true; return `${skName}！${t ? `大家一共回復 ${t} 血，` : ""}下一次被攻擊傷害減半`; }
+    case "tymeat": {
+      if (oi < 0) return null;
+      d.hp[o][oi] = Math.max(0, d.hp[o][oi] - PVP_TY_MEAT); f.pw = true;
+      return `${skName}！對 ${nm(o, oi)} 造成 ${PVP_TY_MEAT} 傷害${d.hp[o][oi] === 0 ? "，牠倒下了！" : ""}，下一次攻擊傷害變 1.5 倍`;
+    }
+    case "typeanut": f.hint = k; f.inf = Math.max(f.inf || 0, 2); return `${skName}！下一題會拿掉一個錯的選項，接下來 2 次攻擊傷害都變 1.5 倍`;
+    case "tysesame": f.pw = true; f.drain = true; f.sh = true; return `${skName}！下一次攻擊傷害變 1.5 倍並吸血，下一次被攻擊傷害減半`;
     case "turtle": { if (fi < 0) return null; const n = healAt(d, side, fi, PVP_TURTLE); f.wall = true; f.counter = true; return `${skName}！${n ? `${nm(side, fi)} 回復 ${n} 血，` : ""}下一次被攻擊完全擋下並反擊`; }
     default: return null;
   }

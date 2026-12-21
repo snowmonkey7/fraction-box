@@ -101,10 +101,13 @@ const BOSS_RANDOM_RATES = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2];   // 中級�
 
 // 校園的魔法探險（campus-data.js）的怪獸也算進來：兩個遊戲的夥伴共用
 const HAS_CAMPUS = typeof CAMPUS_WILD !== "undefined";
-const allWild = () => HAS_CAMPUS ? WILD.concat(CAMPUS_WILD) : WILD;
+// 冬至湯圓（tangyuan.js）也算進來
+const HAS_TY = typeof TY_WILD !== "undefined";
+const allWild = () => (HAS_CAMPUS ? WILD.concat(CAMPUS_WILD) : WILD).concat(HAS_TY ? TY_WILD : []);
 const allGuardians = () => HAS_CAMPUS ? GUARDIANS.concat(CAMPUS_GUARDIANS) : GUARDIANS;
 const allHeroes = () => HAS_CAMPUS ? [HERO, INF_HERO] : [HERO];
 if (HAS_CAMPUS) Object.assign(SKILLS, CAMPUS_SKILLS);
+if (HAS_TY) Object.assign(SKILLS, TY_SKILLS);
 // 找任何一隻角色（兩個遊戲的野生怪獸、守護精靈、紀念夥伴）
 // 夥伴的成長（grow-data.js）的融合夥伴、神獸也算進來
 const HAS_GROW = typeof GROW_MONS !== "undefined";
@@ -115,6 +118,7 @@ function anyMon(id) {
 }
 
 const tierOf = bId => {
+  if (HAS_TY && bId === "tangyuan") return TY_TIER;
   if (HAS_CAMPUS && (bId === "special" || ROOMS.some(r => r.id === bId))) return CAMPUS_TIER;
   return (BUILDINGS.find(b => b.id === bId) || { tier: 1 }).tier;
 };
