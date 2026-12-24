@@ -1444,22 +1444,30 @@ function renderQuestTeacher(list) {
   $t("qtStatFull").textContent = `${full} 人`;
 }
 
-/* ---------------- 學生頭像（只有老師能改） ---------------- */
+/* ---------------- 學生頭像（只有老師能改；avaOpts = 學生可以自己換的頭貼） ---------------- */
 let AVA_LIST = [];
 function renderAvaTeacher(list) {
   const grid = document.getElementById("avaGrid");
   if (!grid) return;
   AVA_LIST = list;
-  grid.innerHTML = list.map(s => `
+  grid.innerHTML = list.map(s => {
+    const id = escapeHtml(s.id), opts = avaOptsOf(s);
+    return `
     <div class="rounded-2xl border border-slate-200 p-3 text-center bg-white">
       <div class="mx-auto w-24 h-24 rounded-full overflow-hidden border-2 border-slate-300 bg-slate-50 flex items-center justify-center">
-        ${s.avatar ? `<img src="${s.avatar}" alt="" class="w-full h-full object-cover"/>` : `<span class="text-3xl text-slate-300">🙂</span>`}</div>
-      <p class="font-black text-sm mt-2">${escapeHtml(s.id)}</p>
+        ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="" class="w-full h-full object-cover"/>` : `<span class="text-3xl text-slate-300">🙂</span>`}</div>
+      <p class="font-black text-sm mt-2">${id}</p>
       <p class="font-bold text-xs text-slate-500 truncate">${escapeHtml(s.name)}${isTestAccount(s.id) ? "（測試）" : ""}</p>
       <label class="mt-2 inline-block cursor-pointer bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-3 py-1.5 rounded-lg">
-        ${s.avatar ? "更換" : "上傳"}<input type="file" accept="image/*" class="hidden" onchange="uploadAvatar('${escapeHtml(s.id)}', this)"/></label>
-      ${s.avatar ? `<button onclick="removeAvatar('${escapeHtml(s.id)}')" class="mt-2 ml-1 bg-white border border-slate-300 hover:bg-rose-50 text-rose-600 font-bold text-xs px-3 py-1.5 rounded-lg">移除</button>` : ""}
-    </div>`).join("");
+        ${s.avatar ? "上傳新的" : "上傳"}<input type="file" accept="image/*" class="hidden" onchange="uploadAvatar('${id}', this)"/></label>
+      ${s.avatar ? `<button onclick="removeAvatar('${id}')" class="mt-2 ml-1 bg-white border border-slate-300 hover:bg-rose-50 text-rose-600 font-bold text-xs px-3 py-1.5 rounded-lg">拿下</button>` : ""}
+      <div class="mt-3 pt-2 border-t border-slate-100 text-left">
+        <p class="text-[11px] font-bold text-slate-500 mb-1">可以換的頭貼：${opts.length} 張</p>
+        <div class="flex flex-wrap gap-1">${opts.map((x, i) => `<button type="button" title="${escapeHtml(avaLabel(x))}（點一下移除）" onclick="removeAvaOpt('${id}', ${i})"
+          class="relative w-8 h-8 rounded-full overflow-hidden border-2 ${x === s.avatar ? "border-emerald-500" : "border-slate-200"} hover:border-rose-400 bg-white"><img src="${escapeHtml(x)}" alt="" class="w-full h-full object-cover" loading="lazy"/></button>`).join("")}</div>
+      </div>
+    </div>`;
+  }).join("");
 }
 async function uploadAvatar(id, input) {
   const f = input.files && input.files[0];
@@ -1469,22 +1477,36 @@ async function uploadAvatar(id, input) {
   try {
     msg.className = "text-sm font-bold text-slate-500 mt-3 min-h-[1.25rem]"; msg.textContent = "處理圖片中…";
     const data = await makeAvatarData(f, fitEl ? fitEl.value : "cover");
-    await saveStudentFields(id, { avatar: data });
-    const s = AVA_LIST.find(x => x.id === id); if (s) s.avatar = data;
+    const s = AVA_LIST.find(x => x.id === id);
+    const opts = [data, ...avaOptsOf(s)];
+    await saveStudentFields(id, { avatar: data, avaOpts: opts });
+    if (s) { s.avatar = data; s.avaOpts = opts; }
     renderAvaTeacher(AVA_LIST);
-    msg.className = "text-sm font-bold text-emerald-600 mt-3 min-h-[1.25rem]"; msg.textContent = `已更新 ${id} 的頭像（${Math.round(data.length / 1024)} KB）`;
+    msg.className = "text-sm font-bold text-emerald-600 mt-3 min-h-[1.25rem]"; msg.textContent = `已換上 ${id} 的新頭像，也加進他可以換的頭貼（${Math.round(data.length / 1024)} KB）`;
   } catch (e) {
     msg.className = "text-sm font-bold text-rose-600 mt-3 min-h-[1.25rem]"; msg.textContent = "上傳失敗：" + (e && e.message || e);
   }
   input.value = "";
 }
 async function removeAvatar(id) {
-  if (!confirm(`確定要移除 ${id} 的頭像嗎？`)) return;
+  if (!confirm(`確定要拿下 ${id} 現在的頭像嗎？（可以換的頭貼不會刪掉，學生還能自己換回來）`)) return;
   try {
     await saveStudentFields(id, { avatar: "" });
     const s = AVA_LIST.find(x => x.id === id); if (s) s.avatar = "";
     renderAvaTeacher(AVA_LIST);
-    document.getElementById("avaMsg").textContent = `已移除 ${id} 的頭像`;
+    document.getElementById("avaMsg").textContent = `已拿下 ${id} 的頭像`;
+  } catch (e) { alert("拿下失敗：" + (e && e.message || e)); }
+}
+async function removeAvaOpt(id, i) {
+  const s = AVA_LIST.find(x => x.id === id);
+  const opts = avaOptsOf(s), src = opts[i];
+  if (!src || !confirm(`要把「${avaLabel(src)}」從 ${id} 可以換的頭貼移除嗎？${src === s.avatar ? "\n（這是他現在用的頭像，頭像會保留到他換掉為止）" : ""}`)) return;
+  opts.splice(i, 1);
+  try {
+    await saveStudentFields(id, { avaOpts: opts });
+    s.avaOpts = opts;
+    renderAvaTeacher(AVA_LIST);
+    document.getElementById("avaMsg").textContent = `已從 ${id} 可以換的頭貼移除「${avaLabel(src)}」`;
   } catch (e) { alert("移除失敗：" + (e && e.message || e)); }
 }
 

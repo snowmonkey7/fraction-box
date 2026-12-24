@@ -425,7 +425,8 @@ async function startStudentSession(stu) {
   stu.sess = t;
 }
 // 只有老師能改的欄位：gaudiOpen = 高第遊戲開放到第幾棟（0 = 不能進入，1～4 = 開放到第幾棟）
-const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "detectiveOpen", "locked", "lockedAt"];
+const TEACHER_ONLY_FIELDS = ["gaudiOpen", "dressOpen", "foodOpen", "campusOpen", "pvpOpen", "powerOpen", "growOpen", "detectiveOpen", "locked", "lockedAt", "avaOpts"];
+// avaOpts = 老師指定學生可以換的頭貼（圖片網址的陣列），學生只能從裡面選
 // dressOpen = 換裝扭蛋開放幾台扭蛋機（0 = 不能玩）
 // 測試帳號：每位老師可以設定「從哪個座號開始是測試帳號」，不列入排行榜和班級統計
 function isTestAccount(id) {
@@ -858,9 +859,11 @@ async function fillAvatars(root = document) {
     else el.removeAttribute("data-ava");
   }
 }
-// 每個頁面上方的名牌旁邊：放自己的頭像（點一下可以看大圖）
+// 每個頁面上方的名牌旁邊：放自己的頭像（點一下：有老師指定的頭貼就能換，沒有就看大圖）
+let AVA_ME = null;
 function mountAvatar(stu) {
   if (!stu) return;
+  AVA_ME = stu;
   AVA_CACHE[stu.id] = stu.avatar || "";
   const tag = document.querySelector(".k-nametag");
   if (!tag) return;
@@ -870,12 +873,15 @@ function mountAvatar(stu) {
     btn.type = "button";
     btn.id = "myAva";
     btn.className = "k-ava-btn";
-    btn.title = "我的頭像";
     tag.parentNode.insertBefore(btn, tag);
-    btn.onclick = () => openAvatarBig(btn.dataset.src);
+    btn.onclick = () => (avaOptsOf(AVA_ME).length ? openAvatarPicker(AVA_ME) : openAvatarBig(btn.dataset.src));
   }
+  const n = avaOptsOf(stu).length;
+  btn.title = n ? "換頭貼" : "我的頭像";
+  btn.classList.toggle("k-ava-btn--pick", n > 1);
   btn.dataset.src = stu.avatar || "";
-  btn.innerHTML = stu.avatar ? `<img class="k-ava k-ava--me" src="${stu.avatar}" alt="我的頭像"/>` : avaDefault(stu.id, stu.name).replace('class="k-ava', 'class="k-ava k-ava--me');
+  btn.innerHTML = (stu.avatar ? `<img class="k-ava k-ava--me" src="${escapeHtml(stu.avatar)}" alt="我的頭像"/>` : avaDefault(stu.id, stu.name).replace('class="k-ava', 'class="k-ava k-ava--me'))
+    + (n > 1 ? '<span class="k-ava-swap" aria-hidden="true">⇄</span>' : "");
 }
 function openAvatarBig(src) {
   if (!src || document.getElementById("avaBig")) return;
@@ -883,12 +889,89 @@ function openAvatarBig(src) {
   w.id = "avaBig";
   w.className = "fixed inset-0 z-[80] k-overlay flex items-center justify-center p-4";
   w.innerHTML = `<div class="k-modal max-w-sm w-full p-6 text-center">
-    <img src="${src}" alt="" style="width:100%;max-width:300px;aspect-ratio:1;object-fit:cover;border-radius:24px;border:3px solid #1E2A33;margin:0 auto;background:#fff"/>
+    <img src="${escapeHtml(src)}" alt="" style="width:100%;max-width:300px;aspect-ratio:1;object-fit:cover;border-radius:24px;border:3px solid #1E2A33;margin:0 auto;background:#fff"/>
     <p class="k-display text-2xl mt-4">🎁 老師送你的頭像</p>
     <button type="button" class="k-btn k-btn--yellow w-full mt-4 py-2.5">好</button></div>`;
   document.body.appendChild(w);
   w.querySelector("button").onclick = () => w.remove();
   w.onclick = e => { if (e.target === w) w.remove(); };
+}
+
+/* ---------- 換頭貼：只能選老師指定的（avaOpts） ---------- */
+// 交換禮物的禮物圖（images/gifts/代號.webp）
+const GIFT_AVA_NAMES = { a01: "拐杖糖", a02: "貓掌暖暖包", a03: "薑餅人餅乾", a05: "熱可可馬克杯", a06: "巧克力禮盒", a08: "雪花水晶球", a09: "麋鹿娃娃", a10: "星空小夜燈",
+  b01: "水果橡皮擦", b02: "彩虹鉛筆", b03: "貓咪便利貼", b04: "閃亮貼紙包", b06: "紙膠帶組", c01: "迷你撲克牌", c02: "骰子寶盒", c03: "動物記憶翻牌", c04: "魔術方塊", c08: "圍棋組", c09: "500 片拼圖",
+  d01: "一顆普通的石頭", d02: "校園空氣罐頭", d03: "王小正明信片", d04: "隱形帽子", d05: "王小正簽名照", d06: "尖叫雞", d07: "香蕉電話", d08: "王小正抱枕", d10: "王小正搖頭公仔", d12: "黃金王小正",
+  e01: "一顆糖果", e02: "棉花糖", e03: "雞蛋糕", e04: "甜甜圈", e05: "珍珠奶茶", e11: "巧克力噴泉", f01: "神祕羽毛", f02: "幸運四葉草", f03: "會發光的小石頭", f04: "許願瓶", f08: "水晶球", f11: "龍蛋",
+  g01: "小蝸牛", g02: "黃色小鴨", g03: "小金魚", g04: "倉鼠", g08: "柴犬", h01: "跳繩", h02: "飛盤", h05: "躲避球", h08: "滑板",
+  i01: "王小正貼紙", i02: "王小正鑰匙圈", i06: "王小正 T 恤", i07: "王小正雨傘", i09: "王小正水晶球", i12: "鑽石王小正" };
+const giftAvaSrc = id => `images/gifts/${id}.webp`;
+const avaOkSrc = x => typeof x === "string" && (/^data:image\//.test(x) || /^images\/[\w\-\/]+\.(webp|png|jpe?g)$/.test(x));
+function avaOptsOf(stu) {
+  const a = stu && Array.isArray(stu.avaOpts) ? stu.avaOpts.filter(avaOkSrc) : [];
+  return [...new Set(a)];
+}
+function avaLabel(src) {
+  const m = /^images\/gifts\/(\w+)\.webp$/.exec(src || "");
+  if (m) return GIFT_AVA_NAMES[m[1]] || "交換禮物";
+  return /^data:/.test(src || "") ? "老師送的" : "頭貼";
+}
+function openAvatarPicker(stu) {
+  if (!stu || document.getElementById("avaPick")) return;
+  const opts = avaOptsOf(stu);
+  let sel = opts.includes(stu.avatar) ? stu.avatar : "";
+  const w = document.createElement("div");
+  w.id = "avaPick";
+  w.className = "fixed inset-0 z-[80] k-overlay flex items-center justify-center p-3";
+  w.innerHTML = `<div class="k-modal k-avapick w-full p-5 sm:p-6">
+    <div class="k-avapick__top">
+      <div class="k-avapick__now" id="apNow"></div>
+      <div class="min-w-0"><p class="k-display text-2xl">換頭貼</p>
+        <p class="text-sm font-bold text-slate-500 mt-1" id="apName"></p></div>
+    </div>
+    <p class="text-xs font-bold text-slate-500 mt-4 mb-2">老師幫你準備的頭貼，還有你在交換禮物收到的禮物（共 ${opts.length} 張）</p>
+    <div class="k-avapick__grid" id="apGrid">${opts.map((x, i) => `<button type="button" class="k-avapick__opt" data-i="${i}"><img src="${escapeHtml(x)}" alt="" loading="lazy"/><span>${escapeHtml(avaLabel(x))}</span></button>`).join("")}</div>
+    <p class="text-sm font-bold text-rose-600 mt-2 min-h-[1.25rem]" id="apMsg"></p>
+    <div class="flex gap-3 mt-1">
+      <button type="button" class="k-btn flex-1 py-2.5" id="apNo">取消</button>
+      <button type="button" class="k-btn k-btn--yellow flex-1 py-2.5" id="apOk">換上</button>
+    </div></div>`;
+  document.body.appendChild(w);
+  const $p = id => w.querySelector("#" + id);
+  const paint = () => {
+    const cur = sel || stu.avatar || "";
+    $p("apNow").innerHTML = cur ? `<img src="${escapeHtml(cur)}" alt=""/>` : avaDefault(stu.id, stu.name);
+    $p("apName").textContent = sel ? (sel === stu.avatar ? "現在用的：" : "選好了：") + avaLabel(sel) : "點下面的圖片來選";
+    w.querySelectorAll(".k-avapick__opt").forEach(b => {
+      const on = opts[+b.dataset.i] === sel;
+      b.classList.toggle("is-on", on);
+      b.classList.toggle("is-cur", opts[+b.dataset.i] === stu.avatar);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $p("apOk").disabled = !sel || sel === stu.avatar;
+  };
+  paint();
+  const close = () => w.remove();
+  $p("apGrid").onclick = e => { const b = e.target.closest(".k-avapick__opt"); if (!b) return; sel = opts[+b.dataset.i]; $p("apMsg").textContent = ""; paint(); };
+  $p("apNo").onclick = close;
+  w.onclick = e => { if (e.target === w) close(); };
+  $p("apOk").onclick = async () => {
+    if (!sel || sel === stu.avatar || !avaOptsOf(stu).includes(sel)) return;
+    const prev = stu.avatar;
+    $p("apOk").disabled = true; $p("apOk").textContent = "存檔中…";
+    stu.avatar = sel;
+    try {
+      await saveGameFields(stu, ["avatar"]);
+      AVA_CACHE[stu.id] = sel;
+      mountAvatar(stu);
+      close();
+    } catch (e) {
+      stu.avatar = prev;
+      if (e && (e.code === "kicked" || e.code === "stale-data")) { close(); handleGuard(e.code); return; }
+      $p("apMsg").textContent = "沒有存成功，請檢查網路後再試一次。";
+      $p("apOk").textContent = "換上"; paint();
+    }
+  };
 }
 // 教師端：把老師選的圖片縮成正方形小圖（fit = "cover" 裁切填滿；"contain" 完整放進、四周補白）
 function makeAvatarData(file, fit = "cover", size = 192) {
